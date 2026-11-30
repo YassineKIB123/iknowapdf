@@ -18,6 +18,8 @@ import {
 } from "@/lib/pdf/universal-converter";
 import { imagesToPDF, downloadBlob } from "@/lib/pdf/pdf-utils";
 import { ToolType } from "@/lib/pseo/pseo-data";
+import { OCR_LANGUAGES, type OcrLanguage } from "@/lib/ocr/ocr";
+import { formatPageList, type ReadPdfProgress } from "@/lib/pdf/pdf-text";
 import {
   FileText,
   FileSpreadsheet,
@@ -65,6 +67,7 @@ export default function UniversalConverterPage({
   const [progressStatus, setProgressStatus] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [ocrLanguage, setOcrLanguage] = useState<"auto" | OcrLanguage>("auto");
 
   const getFileCategory = (
     fileName: string
@@ -142,17 +145,47 @@ export default function UniversalConverterPage({
         downloadBlob(pdfBytes, outName);
         setSuccessMessage(`Success! Converted "${file.name}" to "${outName}".`);
       } else {
+        // Scanned pages and pages with broken fonts are read with OCR.
+        const readOpts = {
+          ocrLanguages:
+            ocrLanguage === "auto"
+              ? undefined
+              : ocrLanguage === "eng"
+                ? (["eng"] as OcrLanguage[])
+                : ([ocrLanguage, "eng"] as OcrLanguage[]),
+          onProgress: (p: ReadPdfProgress) => {
+            if (p.ocrLoading !== undefined) {
+              setProgressStatus(`Loading the OCR engine and language data... ${Math.round(p.ocrLoading * 100)}%`);
+            } else if (p.ocr) {
+              setProgressStatus(`Page ${p.page} of ${p.pageCount}: reading text from the page image (OCR)...`);
+            } else {
+              setProgressStatus(`Reading page ${p.page} of ${p.pageCount}...`);
+            }
+          },
+        };
+        let ocrNote = "";
+        const noteOcr = (r: { ocrPages: number[]; ocrLanguages: OcrLanguage[] }) => {
+          if (r.ocrPages.length === 0) return;
+          const names = r.ocrLanguages
+            .map((code) => OCR_LANGUAGES.find((l) => l.code === code)?.label || code)
+            .join(" + ");
+          const pages = r.ocrPages.length === 1 ? "Page" : "Pages";
+          ocrNote = ` ${pages} ${formatPageList(r.ocrPages)} had no usable text layer (scanned or unmapped fonts) and were read with OCR (${names}). Check that text for mistakes.`;
+        };
+
         if (selectedFormat === "docx") {
-          setProgressStatus("Reconstructing Word paragraphs...");
-          const docxBlob = await pdfToWord(file);
+          const docx = await pdfToWord(file, readOpts);
+          noteOcr(docx);
+          const docxBlob = docx.result;
           downloadBlob(
             docxBlob,
             `${baseName}.docx`,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           );
         } else if (selectedFormat === "xlsx") {
-          setProgressStatus("Tabulating spreadsheet data...");
-          const xlsxBlob = await pdfToExcel(file);
+          const xlsx = await pdfToExcel(file, readOpts);
+          noteOcr(xlsx);
+          const xlsxBlob = xlsx.result;
           downloadBlob(
             xlsxBlob,
             `${baseName}.xlsx`,
@@ -167,8 +200,9 @@ export default function UniversalConverterPage({
             "application/vnd.openxmlformats-officedocument.presentationml.presentation"
           );
         } else if (selectedFormat === "txt") {
-          setProgressStatus("Extracting raw text...");
-          const text = await pdfToText(file);
+          const txt = await pdfToText(file, readOpts);
+          noteOcr(txt);
+          const text = txt.result;
           const textBlob = new Blob([text], { type: "text/plain" });
           downloadBlob(textBlob, `${baseName}.txt`, "text/plain");
         } else if (selectedFormat === "pdfa") {
@@ -187,7 +221,7 @@ export default function UniversalConverterPage({
         }
 
         setSuccessMessage(
-          `Success! Finished converting "${file.name}" to .${selectedFormat}.`
+          `Success! Finished converting "${file.name}" to .${selectedFormat}.${ocrNote}`
         );
       }
     } catch (err: unknown) {
@@ -376,6 +410,28 @@ export default function UniversalConverterPage({
                 </div>
               )}
             </div>
+
+            {isPdf && (selectedFormat === "docx" || selectedFormat === "xlsx" || selectedFormat === "txt") && (
+              <label className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:items-center sm:gap-3">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  Language of scanned pages
+                </span>
+                <select
+                  value={ocrLanguage}
+                  onChange={(e) => setOcrLanguage(e.target.value as "auto" | OcrLanguage)}
+                  disabled={isConverting}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <option value="auto">Detect automatically</option>
+                  {OCR_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+                <span>Only used for pages without copyable text.</span>
+              </label>
+            )}
 
             {errorMessage && (
               <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">

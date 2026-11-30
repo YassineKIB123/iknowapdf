@@ -2,6 +2,8 @@
 const loadPdfLib = () => import("pdf-lib");
 const loadJSZip = async () => (await import("jszip")).default;
 import { loadPdfJs } from "./pdf-utils";
+import { buildParagraphs, documentBodySize, readPdfText, type ReadPdfProgress } from "./pdf-text";
+import type { OcrLanguage } from "@/lib/ocr/ocr";
 
 declare global {
   interface Window {
@@ -85,19 +87,6 @@ function sanitizeWinAnsiText(text: string): string {
     .replace(/[\x00-\x1F\x7F-\x9F]/g, " ");
 }
 
-function sortPdfTextItems(items: any[]): any[] {
-  return [...items].sort((a, b) => {
-    const yA = a.transform ? a.transform[5] : 0;
-    const yB = b.transform ? b.transform[5] : 0;
-    if (Math.abs(yA - yB) > 5) {
-      return yB - yA; // Top-to-bottom (higher Y first in PDF coordinates)
-    }
-    const xA = a.transform ? a.transform[4] : 0;
-    const xB = b.transform ? b.transform[4] : 0;
-    return xA - xB; // Left-to-right
-  });
-}
-
 async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promise<Uint8Array> {
   const { PDFDocument, PageSizes } = await loadPdfLib();
   const pdfDoc = await PDFDocument.create();
@@ -110,7 +99,7 @@ async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promis
   const maxLineW = canvasW - margin * 2;
   const lineHeight = 18 * SCALE;
 
-  const isRTL = /[؀-ۿ]/.test(rawText);
+  const isRTL = /[\u0600-\u06FF]/.test(rawText);
 
   const measureCanvas = document.createElement("canvas");
   const mCtx = measureCanvas.getContext("2d");
@@ -432,7 +421,7 @@ export async function powerpointToPDF(file: File): Promise<Uint8Array> {
     ctx.textAlign = "right";
     ctx.fillText(`SLIDE ${i + 1} / ${slideFiles.length}`, canvas.width - 36 * SCALE, canvas.height - 22 * SCALE);
 
-    const isRTL = paragraphs.some((p) => /[؀-ۿ]/.test(p));
+    const isRTL = paragraphs.some((p) => /[\u0600-\u06FF]/.test(p));
     ctx.direction = isRTL ? "rtl" : "ltr";
     ctx.textAlign = isRTL ? "right" : "left";
     const startX = isRTL ? canvas.width - 48 * SCALE : 48 * SCALE;
@@ -629,30 +618,46 @@ export async function excelToPDF(file: File): Promise<Uint8Array> {
 // 2. CONVERT FROM PDF
 // ==========================================
 
-export async function pdfToText(file: File): Promise<string> {
-  const pdfjs = await loadPdfJs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
-  let fullText = "";
-
-  try {
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const sortedItems = sortPdfTextItems(content.items || []);
-      const strings = sortedItems.map((item: any) => item.str);
-      fullText += `--- Page ${i} ---\n` + strings.join(" ") + "\n\n";
-    }
-  } finally {
-    if (typeof pdf.destroy === "function") {
-      pdf.destroy().catch(() => {});
-    }
-  }
-
-  return fullText;
+export interface PdfReadOptions {
+  /** Languages for pages that need OCR (scans, broken fonts). Empty = guess. */
+  ocrLanguages?: OcrLanguage[];
+  onProgress?: (p: ReadPdfProgress) => void;
 }
 
-export async function pdfToWord(file: File): Promise<Blob> {
+export interface PdfConversion<T> {
+  result: T;
+  /** Pages read with OCR, and the languages used. */
+  ocrPages: number[];
+  ocrLanguages: OcrLanguage[];
+}
+
+export async function pdfToText(file: File, opts: PdfReadOptions = {}): Promise<PdfConversion<string>> {
+  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, opts);
+  const bodySize = documentBodySize(pages);
+  const parts: string[] = [];
+  for (const page of pages) {
+    const paras = buildParagraphs(page, bodySize).map((p) => p.text);
+    parts.push(`--- Page ${page.pageNumber} ---\n` + paras.join("\n\n"));
+  }
+  return { result: parts.join("\n\n") + "\n", ocrPages, ocrLanguages };
+}
+
+/** Splits text into runs of right-to-left and left-to-right words; spaces join the run before them. */
+function directionRuns(text: string, rtlParagraph: boolean): { text: string; rtl: boolean }[] {
+  const runs: { text: string; rtl: boolean }[] = [];
+  for (const token of text.split(/(\s+)/)) {
+    if (!token) continue;
+    const hasRtl = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(token);
+    const hasLtr = /[\p{L}]/u.test(token) && !hasRtl;
+    const last = runs[runs.length - 1];
+    const rtl = hasRtl ? true : hasLtr ? false : last ? last.rtl : rtlParagraph;
+    if (last && last.rtl === rtl) last.text += token;
+    else runs.push({ text: token, rtl });
+  }
+  return runs;
+}
+
+export async function pdfToWord(file: File, opts: PdfReadOptions = {}): Promise<PdfConversion<Blob>> {
   let docxLib = window.docx;
   if (!docxLib) {
     try {
@@ -665,71 +670,54 @@ export async function pdfToWord(file: File): Promise<Blob> {
       );
     }
   }
+  const { Document, Packer, Paragraph, TextRun, AlignmentType } = docxLib;
 
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = docxLib;
-  const pdfjs = await loadPdfJs();
-
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, opts);
+  const bodySize = documentBodySize(pages);
   const docChildren: any[] = [];
 
-  try {
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-
+  pages.forEach((page, pageIndex) => {
+    const paras = buildParagraphs(page, bodySize);
+    if (paras.length === 0) {
+      docChildren.push(new Paragraph({ children: [], pageBreakBefore: pageIndex > 0 }));
+      return;
+    }
+    paras.forEach((p, i) => {
+      // OCR sizes are estimates: OCR'd text is set at 11 pt.
+      const pt = page.source === "ocr" ? 11 : p.size;
+      const halfPoints = Math.max(12, Math.min(96, Math.round(pt * 2)));
+      const bold = p.bold || p.heading;
       docChildren.push(
         new Paragraph({
-          text: `Page ${i}`,
-          heading: HeadingLevel.HEADING_2,
-          spacing: { before: 200, after: 100 },
+          bidirectional: p.rtl,
+          alignment: p.align === "center" ? AlignmentType.CENTER : undefined,
+          pageBreakBefore: i === 0 && pageIndex > 0,
+          spacing: { before: p.heading ? 160 : 0, after: p.heading ? 120 : 160 },
+          keepNext: p.heading,
+          children: directionRuns(p.text, p.rtl).map(
+            (run) =>
+              new TextRun({
+                text: run.text,
+                bold,
+                boldComplexScript: bold,
+                size: halfPoints,
+                sizeComplexScript: halfPoints,
+                rightToLeft: run.rtl,
+              })
+          ),
         })
       );
-
-      const items = sortPdfTextItems(content.items || []);
-      let currentY: number | null = null;
-      let lineBuffer: string[] = [];
-
-      for (const item of items) {
-        if (!item.str || item.str.trim() === "") continue;
-
-        if (currentY !== null && Math.abs(item.transform[5] - currentY) > 6) {
-          docChildren.push(
-            new Paragraph({
-              children: [new TextRun(lineBuffer.join(" "))],
-              spacing: { after: 80 },
-            })
-          );
-          lineBuffer = [];
-        }
-
-        lineBuffer.push(item.str);
-        currentY = item.transform[5];
-      }
-
-      if (lineBuffer.length > 0) {
-        docChildren.push(
-          new Paragraph({
-            children: [new TextRun(lineBuffer.join(" "))],
-            spacing: { after: 120 },
-          })
-        );
-      }
-    }
-  } finally {
-    if (typeof pdf.destroy === "function") {
-      pdf.destroy().catch(() => {});
-    }
-  }
+    });
+  });
 
   const doc = new Document({
     sections: [{ properties: {}, children: docChildren }],
   });
 
-  return await Packer.toBlob(doc);
+  return { result: await Packer.toBlob(doc), ocrPages, ocrLanguages };
 }
 
-export async function pdfToExcel(file: File): Promise<Blob> {
+export async function pdfToExcel(file: File, opts: PdfReadOptions = {}): Promise<PdfConversion<Blob>> {
   let xlsxLib = window.XLSX;
   if (!xlsxLib) {
     try {
@@ -743,49 +731,28 @@ export async function pdfToExcel(file: File): Promise<Blob> {
     }
   }
 
-  const pdfjs = await loadPdfJs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, opts);
   const workbook = xlsxLib.utils.book_new();
 
-  try {
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const items = sortPdfTextItems(content.items || []);
-      const rows: string[][] = [];
-
-      let currentY: number | null = null;
-      let currentRow: string[] = [];
-
-      for (const item of items) {
-        if (!item.str || !item.str.trim()) continue;
-
-        if (currentY !== null && Math.abs(item.transform[5] - currentY) > 6) {
-          if (currentRow.length > 0) rows.push(currentRow);
-          currentRow = [];
-        }
-
-        currentRow.push(item.str.trim());
-        currentY = item.transform[5];
-      }
-      if (currentRow.length > 0) rows.push(currentRow);
-
-      const worksheet = xlsxLib.utils.aoa_to_sheet(
-        rows.length > 0 ? rows : [["No tabular text detected"]]
-      );
-      xlsxLib.utils.book_append_sheet(workbook, worksheet, `Page ${i}`);
+  for (const page of pages) {
+    const rows: string[][] = page.lines.map((l) => l.cells);
+    const worksheet = xlsxLib.utils.aoa_to_sheet(
+      rows.length > 0 ? rows : [["No tabular text detected"]]
+    );
+    if (page.lines.some((l) => l.rtl) && page.lines.filter((l) => l.rtl).length > page.lines.length / 2) {
+      worksheet["!views"] = [{ RTL: true }];
     }
-  } finally {
-    if (typeof pdf.destroy === "function") {
-      pdf.destroy().catch(() => {});
-    }
+    xlsxLib.utils.book_append_sheet(workbook, worksheet, `Page ${page.pageNumber}`);
   }
 
   const excelBuffer = xlsxLib.write(workbook, { bookType: "xlsx", type: "array" });
-  return new Blob([excelBuffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
+  return {
+    result: new Blob([excelBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+    ocrPages,
+    ocrLanguages,
+  };
 }
 
 export async function pdfToPowerPoint(file: File): Promise<Blob> {

@@ -6,6 +6,7 @@
  */
 import { loadPdfJs } from "@/lib/pdf/pdf-utils";
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
+import { isGarbledTextLayer } from "@/lib/pdf/text-quality";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -36,8 +37,29 @@ const PDF_RENDER_SCALE = 3;
 /** A PDF page whose text layer has at least this many letters/digits is read directly. */
 const MIN_TEXT_LAYER_CHARS = 25;
 
+interface TesseractBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+interface TesseractLine {
+  text?: string;
+  bbox?: TesseractBox;
+  rowAttributes?: { rowHeight?: number };
+}
+
+interface TesseractBlock {
+  paragraphs?: Array<{ lines?: TesseractLine[] }>;
+}
+
 interface TesseractWorker {
-  recognize: (image: unknown) => Promise<{ data: { text: string; confidence: number } }>;
+  recognize: (
+    image: unknown,
+    options?: Record<string, unknown>,
+    output?: Record<string, boolean>
+  ) => Promise<{ data: { text: string; confidence: number; blocks?: TesseractBlock[] | null } }>;
   terminate: () => Promise<void>;
 }
 
@@ -123,8 +145,88 @@ function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw new OcrCancelled();
 }
 
+/** Starts a Tesseract worker for `languages`; `onLoad` gets 0-1 while the engine and language data load. */
+async function startWorker(languages: OcrLanguage[], onLoad?: (progress: number) => void): Promise<TesseractWorker> {
+  onLoad?.(0);
+  const lib = await loadTesseract();
+  return lib.createWorker(languages, 1, {
+    workerPath: `${TESS_BASE}/worker.min.js`,
+    corePath: TESS_BASE,
+    langPath: LANG_BASE,
+    workerBlobURL: false,
+    logger: (m: { status?: string; progress?: number }) => {
+      if (m.status && m.status !== "recognizing text" && typeof m.progress === "number") {
+        onLoad?.(m.progress);
+      }
+    },
+  });
+}
+
+/** One recognized line, in the pixel coordinates of the canvas it was read from. */
+export interface OcrLine {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Index of the Tesseract paragraph this line belongs to. */
+  paragraph: number;
+  /** Tesseract's row height (about 0.93 x the font size); steadier than the box height. */
+  rowHeight?: number;
+}
+
+export interface OcrSession {
+  readLines: (canvas: HTMLCanvasElement) => Promise<{ lines: OcrLine[]; confidence: number }>;
+  terminate: () => Promise<void>;
+}
+
+/**
+ * A reusable OCR worker that returns lines with their positions, for tools that rebuild a
+ * document layout (PDF to Word). The engine loads on the first readLines() call.
+ */
+export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void): OcrSession {
+  let workerPromise: Promise<TesseractWorker> | null = null;
+  const getWorker = () => (workerPromise ??= startWorker(languages, onLoad));
+  return {
+    async readLines(canvas) {
+      const w = await getWorker();
+      const { data } = await w.recognize(canvas, {}, { text: true, blocks: true });
+      const lines: OcrLine[] = [];
+      let paragraph = 0;
+      for (const block of data.blocks || []) {
+        for (const para of block.paragraphs || []) {
+          for (const line of para.lines || []) {
+            // Tesseract wraps runs in invisible direction marks (LRM/RLM); Word doesn't need them.
+            const text = (line.text || "").replace(/[\u200E\u200F\u202A-\u202E]/g, "").replace(/\s+/g, " ").trim();
+            if (text && line.bbox) lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight });
+          }
+          paragraph++;
+        }
+      }
+      // Fallback when the engine gives no layout: plain lines, no positions.
+      if (lines.length === 0) {
+        const parts = tidyText(data.text || "").split(/\n\s*\n/);
+        parts.forEach((part, p) => {
+          for (const text of part.split("\n").map((l) => l.trim()).filter(Boolean)) {
+            lines.push({ text, x0: 0, y0: lines.length * 20, x1: 0, y1: lines.length * 20 + 16, paragraph: p });
+          }
+        });
+      }
+      return { lines, confidence: Math.round(data.confidence || 0) };
+    },
+    async terminate() {
+      if (!workerPromise) return;
+      try {
+        await (await workerPromise).terminate();
+      } catch {
+        // Never started.
+      }
+    },
+  };
+}
+
 /** Draws any image source onto a canvas, scaled so text is large enough for Tesseract. */
-function toOcrCanvas(source: CanvasImageSource, width: number, height: number): HTMLCanvasElement {
+export function toOcrCanvas(source: CanvasImageSource, width: number, height: number): HTMLCanvasElement {
   const longSide = Math.max(width, height);
   let scale = 1;
   if (longSide < MIN_LONG_SIDE) scale = Math.min(3, MIN_LONG_SIDE / longSide);
@@ -199,19 +301,7 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
   const getWorker = (): Promise<TesseractWorker> => {
     if (!workerPromise) {
       workerPromise = (async () => {
-        onProgress?.({ stage: "loading", progress: 0 });
-        const lib = await loadTesseract();
-        const w = await lib.createWorker(languages, 1, {
-          workerPath: `${TESS_BASE}/worker.min.js`,
-          corePath: TESS_BASE,
-          langPath: LANG_BASE,
-          workerBlobURL: false,
-          logger: (m: { status?: string; progress?: number }) => {
-            if (m.status && m.status !== "recognizing text" && typeof m.progress === "number") {
-              onProgress?.({ stage: "loading", progress: m.progress });
-            }
-          },
-        });
+        const w = await startWorker(languages, (progress) => onProgress?.({ stage: "loading", progress }));
         worker = w;
         if (signal?.aborted) void w.terminate();
         return w;
@@ -267,8 +357,10 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
             const page = await pdf.getPage(p);
             try {
               if (!forceOcr) {
-                const layerText = textFromContent(await page.getTextContent());
-                if (countWordChars(layerText) >= MIN_TEXT_LAYER_CHARS) {
+                const content = await page.getTextContent();
+                const layerText = textFromContent(content);
+                // A text layer from fonts without a Unicode map is gibberish: read the pixels instead.
+                if (countWordChars(layerText) >= MIN_TEXT_LAYER_CHARS && !isGarbledTextLayer(content.items || [])) {
                   pages.push({ page: p, text: layerText, source: "text-layer" });
                   continue;
                 }

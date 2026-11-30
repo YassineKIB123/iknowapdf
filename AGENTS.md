@@ -37,6 +37,7 @@ Free, 100% in-browser PDF and image tools. Next.js 16 static export (`out/`) ser
 - Pages can have `/Rotate`. To draw on a page where the user sees it, use `getVisualPageSize` and `visualToPagePoint` (same file), not `page.getSize()` alone.
 - Images to PDF never crops (A4 with no margin fits the whole image). JPEGs with EXIF rotation go through the canvas path.
 - The PDF editor still exports any changed page as an image (text not selectable). Known limit, not fixed.
+- PDF to Word/Text/Excel (2026-11-30) read text through `src/lib/pdf/pdf-text.ts`: glyphs joined by spacing, right-to-left lines put back in reading order (Word paragraphs get `bidirectional`), lines merged into paragraphs. Pages whose text layer is gibberish (fonts with no Unicode map, e.g. TeX/Omega Arabic, Kruti Dev Hindi; detector in `text-quality.ts`) or that are only an image are OCR'd with the self-hosted Tesseract (language guessed from font names, leaked characters and the browser, or picked by the user). Image to Text uses the same detector. OCR'd text is set at 11 pt with no heading guesses (OCR sizes are too noisy).
 - `src/components/common/ContactForm.tsx` is not used anywhere; the contact page is a mailto link.
 
 ## Analytics (PostHog, added 2026-11-12)
