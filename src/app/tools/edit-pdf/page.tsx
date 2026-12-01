@@ -1393,22 +1393,22 @@ export default function EditPdfPage() {
 
     try {
       const EXPORT_SCALE = 2.5;
-      const { PDFDocument, PDFName } = await import("pdf-lib");
-      const outPdf = await PDFDocument.create();
+      const { PDFDocument, PDFString, StandardFonts, degrees, pushGraphicsState, popGraphicsState, setTextRenderingMode, TextRenderingMode } = await import("pdf-lib");
       const srcPdfBytes = await file.arrayBuffer();
-      const srcPdfDoc = await PDFDocument.load(srcPdfBytes, { ignoreEncryption: true });
+      const srcPdfDoc = await PDFDocument.load(srcPdfBytes, { updateMetadata: false });
 
       const workingLines = [...lines];
-      for (let p = 1; p <= totalPages; p++) {
+      const pageEdits = srcPdfDoc.getPages().map((sourcePage, index) => {
+        const p = index + 1;
         const pageOverlays = overlays.filter((o) => o.pageNumber === p);
         const pageLines = workingLines.filter((l) => l.pageNumber === p);
-        const initialCount = initialLineCountByPageRef.current[p] ?? pageLines.length;
-        const hasLineChanges =
+        const existingLines = pageLines.filter((line) => !line.isNew);
+        const initialCount = initialLineCountByPageRef.current[p] ?? existingLines.length;
+        const changesOriginalText =
           extractedPagesRef.current.has(p) &&
-          (pageLines.length !== initialCount ||
-            pageLines.some(
+          (existingLines.length !== initialCount ||
+            existingLines.some(
               (l) =>
-                l.isNew ||
                 l.text !== l.originalText ||
                 Math.abs(l.xPt - l.origXPt) > 0.5 ||
                 Math.abs(l.yPt - l.origYPt) > 0.5 ||
@@ -1416,17 +1416,26 @@ export default function EditPdfPage() {
                 (l.origFontSizePt !== undefined && l.fontSizePt !== l.origFontSizePt) ||
                 (l.origFontId !== undefined && l.fontId !== l.origFontId) ||
                 (l.origIsBold !== undefined && l.isBold !== l.origIsBold) ||
-                (l.origIsItalic !== undefined && l.isItalic !== l.origIsItalic) ||
-                Boolean(l.linkUrl?.trim())
+                (l.origIsItalic !== undefined && l.isItalic !== l.origIsItalic)
             ));
+        const hasWhiteout = pageOverlays.some((overlay) => overlay.kind === "whiteout");
+        return { sourcePage, p, pageOverlays, pageLines, hasWhiteout, rasterize: changesOriginalText || hasWhiteout };
+      });
+      const outPdf = pageEdits.some((edit) => edit.rasterize) ? await PDFDocument.create() : srcPdfDoc;
+      let searchFont: Awaited<ReturnType<typeof outPdf.embedFont>> | undefined;
+      let supported: Set<number> | undefined;
 
-        if (!hasLineChanges && pageOverlays.length === 0) {
-          const [copiedPage] = await outPdf.copyPages(srcPdfDoc, [p - 1]);
-          outPdf.addPage(copiedPage);
+      for (const { sourcePage, p, pageOverlays, pageLines, hasWhiteout, rasterize } of pageEdits) {
+        const hasAdditions = pageOverlays.length > 0 || pageLines.some((line) => line.isNew || line.linkUrl?.trim());
+        if (!rasterize && !hasAdditions) {
+          if (outPdf !== srcPdfDoc) {
+            const [copiedPage] = await outPdf.copyPages(srcPdfDoc, [p - 1]);
+            outPdf.addPage(copiedPage);
+          }
           continue;
         }
 
-        if (!extractedPagesRef.current.has(p)) {
+        if (rasterize && !extractedPagesRef.current.has(p)) {
           extractedPagesRef.current.add(p);
           const { builtLines } = await extractAndRenderPage(pdfDocProxy, p);
           workingLines.push(...builtLines);
@@ -1442,30 +1451,31 @@ export default function EditPdfPage() {
         cnv.width = Math.ceil(expVp.width);
         cnv.height = Math.ceil(expVp.height);
         const ctx = cnv.getContext("2d")!;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, cnv.width, cnv.height);
-
-        // 1. Draw clean text-free background at high DPI
-        const cachedClean = cleanBgCanvasByPageRef.current[p];
-        if (cachedClean) {
-          ctx.drawImage(cachedClean, 0, 0, cnv.width, cnv.height);
-        } else {
-          ctx.fillText = () => {};
-          ctx.strokeText = () => {};
-          await page.render({ canvasContext: ctx, viewport: expVp }).promise;
+        if (rasterize) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cnv.width, cnv.height);
+          const cachedClean = cleanBgCanvasByPageRef.current[p];
+          if (cachedClean) {
+            ctx.drawImage(cachedClean, 0, 0, cnv.width, cnv.height);
+          } else {
+            const fillText = ctx.fillText;
+            const strokeText = ctx.strokeText;
+            ctx.fillText = () => {};
+            ctx.strokeText = () => {};
+            await page.render({ canvasContext: ctx, viewport: expVp }).promise;
+            ctx.fillText = fillText;
+            ctx.strokeText = strokeText;
+          }
         }
 
-        // 2. Draw all Whiteouts & Highlights behind text
+        // Draw highlights behind additions and over the original page in a transparent layer.
         for (const ov of pageOverlays) {
           const ox = ov.xPt * EXPORT_SCALE;
           const oy = ov.yPt * EXPORT_SCALE;
           const ow = ov.wPt * EXPORT_SCALE;
           const oh = ov.hPt * EXPORT_SCALE;
 
-          if (ov.kind === "whiteout") {
-            ctx.fillStyle = ov.fillColor || "#ffffff";
-            ctx.fillRect(ox, oy, ow, oh);
-          } else if (ov.kind === "highlight") {
+          if (ov.kind === "highlight") {
             ctx.save();
             ctx.globalAlpha = 0.38;
             ctx.fillStyle = ov.color || "#facc15";
@@ -1476,7 +1486,8 @@ export default function EditPdfPage() {
 
         // 3. Draw 100% of live text lines on the page with identical typography
         const currentLines = workingLines.filter((l) => l.pageNumber === p);
-        for (const ln of currentLines) {
+        const drawnLines = rasterize ? currentLines : currentLines.filter((line) => line.isNew);
+        for (const ln of drawnLines) {
           if (!ln.text.trim()) continue;
           const fontPx = ln.fontSizePt * EXPORT_SCALE;
           const prefix = `${ln.isItalic ? "italic " : ""}${ln.isBold ? "700 " : "400 "}`;
@@ -1491,6 +1502,11 @@ export default function EditPdfPage() {
           } else {
             ctx.fillText(ln.text, ln.xPt * EXPORT_SCALE, baselineY);
           }
+        }
+
+        for (const ov of pageOverlays.filter((overlay) => overlay.kind === "whiteout")) {
+          ctx.fillStyle = ov.fillColor || "#ffffff";
+          ctx.fillRect(ov.xPt * EXPORT_SCALE, ov.yPt * EXPORT_SCALE, ov.wPt * EXPORT_SCALE, ov.hPt * EXPORT_SCALE);
         }
 
         // 4. Draw foreground Shapes, Forms, Images, Signatures, Freehand
@@ -1575,15 +1591,38 @@ export default function EditPdfPage() {
           }
         }
 
-        const jpgBytes = dataUrlToBytes(cnv.toDataURL("image/jpeg", 0.92));
-        const embeddedJpg = await outPdf.embedJpg(jpgBytes);
-        const pdfPage = outPdf.addPage([pW, pH]);
-        pdfPage.drawImage(embeddedJpg, {
-          x: 0,
-          y: 0,
-          width: pW,
-          height: pH,
-        });
+        let pdfPage = sourcePage;
+        if (rasterize) {
+          pdfPage = outPdf.addPage([pW, pH]);
+        } else if (outPdf !== srcPdfDoc) {
+          const [copy] = await outPdf.copyPages(srcPdfDoc, [p - 1]);
+          pdfPage = outPdf.addPage(copy);
+        }
+        const toPdfPoint = (x: number, y: number): [number, number] =>
+          rasterize ? [x, pH - y] : baseVp.convertToPdfPoint(x, y);
+        const [x, y] = toPdfPoint(0, pH);
+        const [oppositeX, oppositeY] = toPdfPoint(pW, pH);
+        const scale = Math.hypot(oppositeX - x, oppositeY - y) / pW;
+        const angle = degrees(rasterize ? 0 : baseVp.rotation);
+        if (rasterize || drawnLines.length || pageOverlays.some((overlay) => overlay.kind !== "link")) {
+          const imageBytes = dataUrlToBytes(cnv.toDataURL(rasterize ? "image/jpeg" : "image/png", 0.92));
+          const image = rasterize ? await outPdf.embedJpg(imageBytes) : await outPdf.embedPng(imageBytes);
+          pdfPage.drawImage(image, { x, y, width: pW * scale, height: pH * scale, rotate: angle });
+        }
+        cnv.width = cnv.height = 0;
+
+        // Retain selectable text where possible. A whiteout page keeps only its rendered pixels.
+        if (!hasWhiteout && drawnLines.some((line) => line.text.trim())) {
+          searchFont ??= await outPdf.embedFont(StandardFonts.Helvetica);
+          supported ??= new Set(searchFont.getCharacterSet());
+          pdfPage.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+          for (const line of drawnLines) {
+            if (!line.text.trim() || [...line.text].some((char) => !supported?.has(char.codePointAt(0)!))) continue;
+            const [tx, ty] = toPdfPoint(line.xPt, line.yPt + line.fontSizePt * 0.84);
+            pdfPage.drawText(line.text, { x: tx, y: ty, font: searchFont, size: line.fontSizePt * scale, rotate: angle });
+          }
+          pdfPage.pushOperators(popGraphicsState());
+        }
 
         // Attach clickable PDF URI Link Annotations for link overlays and linked text lines
         const linkRects: { x: number; y: number; w: number; h: number; url: string }[] = [];
@@ -1610,32 +1649,30 @@ export default function EditPdfPage() {
           }
         }
         if (linkRects.length > 0) {
-          const annotRefs = linkRects.map((lr) => {
+          for (const lr of linkRects) {
             const safeUri = /^https?:\/\/|^mailto:/i.test(lr.url)
               ? lr.url
               : `https://${lr.url}`;
-            return outPdf.context.register(
+            const [x1, y1] = toPdfPoint(lr.x, pH - lr.y);
+            const [x2, y2] = toPdfPoint(lr.x + lr.w, pH - lr.y - lr.h);
+            pdfPage.node.addAnnot(outPdf.context.register(
               outPdf.context.obj({
                 Type: "Annot",
                 Subtype: "Link",
-                Rect: [lr.x, lr.y, lr.x + lr.w, lr.y + lr.h],
+                Rect: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)],
                 Border: [0, 0, 0],
                 A: {
                   Type: "Action",
                   S: "URI",
-                  URI: safeUri,
+                  URI: PDFString.of(safeUri),
                 },
               })
-            );
-          });
-          pdfPage.node.set(
-            PDFName.of("Annots"),
-            outPdf.context.obj(annotRefs)
-          );
+            ));
+          }
         }
       }
 
-      const finalBytes = await outPdf.save({ useObjectStreams: true });
+      const finalBytes = await outPdf.save({ useObjectStreams: true, updateFieldAppearances: false });
       const outName = `edited_${file.name}`;
       downloadBlob(finalBytes, outName);
       setReadyDownloadBlob({ bytes: finalBytes, name: outName });

@@ -638,29 +638,29 @@ function conversion(what: string[], know: string[], faqs: { q: string; a: string
         id: "limits",
         heading: "Good to know before converting",
         bullets: know,
-        ...(know.includes(NO_OCR) ? { links: [OCR_LINK] } : {}),
+        ...(know.includes(OCR_NOTE) ? { links: [OCR_LINK] } : {}),
       },
     ],
     extraFaqs: faqs,
   };
 }
 
-const NO_OCR = "Scanned PDFs are pictures of text with no text layer, so this converter has nothing to extract. Use Image to Text (OCR) for scans.";
+const OCR_NOTE = "The converter can read text from scans using OCR. Review the result for recognition errors.";
 
 const CONVERSION_CONTENT: Record<string, PseoExtraContent> = {
   "pdf-to-word": conversion(
-    ["An editable .docx file with the text of each page as paragraphs.", "Page breaks between the original pages, so text is easy to find."],
-    ["Images, tables and the exact layout are not recreated — this is for getting the text into Word to edit it.", NO_OCR],
-    [{ q: "Will the Word file look exactly like my PDF?", a: "No. You get the text as editable paragraphs; images and complex layouts are not rebuilt. To change a few words while keeping the layout, use the PDF editor instead." }]
+    ["An editable .docx file with headings, paragraphs and support for simple tables, columns and embedded images.", "OCR makes text in scans editable, including scan regions on pages with selectable text."],
+    ["Review complex layouts, merged table cells and OCR text in Word before sharing the result."],
+    [{ q: "Will the Word file look exactly like my PDF?", a: "The converter preserves page size and orientation and rebuilds common layouts. Text can reflow in Word, and complex formatting may need touch-ups." }]
   ),
   "word-to-pdf": conversion(
-    [".docx headings, paragraphs, lists and basic formatting converted into a PDF.", "A file that opens the same way on every device."],
+    [".docx headings, paragraphs, lists and embedded images converted into a PDF.", "A file that opens the same way on every device."],
     ["Only .docx files (Word 2007 and later) are supported.", "Complex layouts — text boxes, multi-column pages, headers and footers — may not be reproduced exactly. Check the result before sending it."],
     [{ q: "Can I convert an old .doc file?", a: "Not directly. Open it in Word, Google Docs or LibreOffice, save it as .docx, then convert." }]
   ),
   "pdf-to-excel": conversion(
     ["An .xlsx workbook with one sheet per PDF page.", "Text grouped into rows and columns based on its position on the page."],
-    ["Works best on PDFs with clearly aligned tables; merged or multi-line cells may need tidying in Excel.", NO_OCR],
+    ["Works best on PDFs with clearly aligned tables. Merged or multi-line cells may need tidying in Excel.", OCR_NOTE],
     [{ q: "Will my table columns line up?", a: "For simple, well-aligned tables usually yes. Irregular layouts may put values in the wrong column, so review the sheet before using it." }]
   ),
   "excel-to-pdf": conversion(
@@ -674,9 +674,9 @@ const CONVERSION_CONTENT: Record<string, PseoExtraContent> = {
     [{ q: "Can I edit the text after converting?", a: "No — each slide is an image of the page. Add new text boxes on top in PowerPoint, or edit the PDF first." }]
   ),
   "powerpoint-to-pdf": conversion(
-    ["A PDF with one page per slide containing the slide text."],
-    ["Only the text of each slide is carried over; slide designs, images and animations are not reproduced.", "For a pixel-perfect PDF, export from PowerPoint or Google Slides (File › Download › PDF)."],
-    [{ q: "Why do my slides look plain?", a: "This converter extracts the text of each slide in your browser. Designs and images are not rendered, so use PowerPoint's own export when the look matters." }]
+    ["A PDF with one page per slide, including text, embedded images and the original slide size."],
+    ["Themes, charts, grouped graphics and complex formatting may look different. Use PowerPoint's PDF export when you need an exact match."],
+    [{ q: "Will the PDF match my slide design?", a: "The converter rebuilds basic text and images at their slide positions. Check slides with charts, master layouts or custom formatting before sharing." }]
   ),
   "jpg-to-pdf": conversion(
     ["One PDF with each image as a page, in the order you choose.", "Works with JPG, PNG and WebP photos."],
@@ -700,8 +700,8 @@ const CONVERSION_CONTENT: Record<string, PseoExtraContent> = {
   ),
   "pdf-to-text": conversion(
     ["The plain text of every page, ready to copy or download as a .txt file."],
-    ["Layout, images and fonts are dropped — only the words remain.", NO_OCR],
-    [{ q: "Why is the output empty?", a: "The PDF is probably a scan (an image of text) with no text layer. Run it through Image to Text (OCR) instead, which reads the text from the page images." }]
+    ["The result contains plain text.", OCR_NOTE],
+    [{ q: "Why is the output empty?", a: "OCR may have been unable to read the scan. Try a sharper scan or select the language of the document before converting." }]
   ),
   "text-to-pdf": conversion(
     ["A clean PDF from plain text or Markdown files.", "Non-Latin scripts such as Arabic or Cyrillic are supported."],

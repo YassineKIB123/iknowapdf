@@ -7,6 +7,7 @@ import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
 import { downloadBlob, loadPdfJs } from "@/lib/pdf/pdf-utils";
+import { setImageDensity } from "@/lib/image/image-density";
 import {
   FileImage,
   Download,
@@ -34,7 +35,7 @@ export default function PdfToImagesPage({
   const { t } = useLanguage();
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<"png" | "jpeg">(initialFormat);
-  const [resolution, setResolution] = useState<number>(2.0);
+  const [resolution, setResolution] = useState<150 | 300>(150);
   const [pages, setPages] = useState<RenderedPage[]>([]);
   const [progressText, setProgressText] = useState<string>("");
 
@@ -57,7 +58,7 @@ export default function PdfToImagesPage({
   const renderPdfPages = async (
     targetFile: File,
     selectedFormat: "png" | "jpeg",
-    scale: number
+    dpi: 150 | 300
   ) => {
     pages.forEach((p) => URL.revokeObjectURL(p.objectUrl));
     setIsLoadingDoc(true);
@@ -74,18 +75,19 @@ export default function PdfToImagesPage({
       for (let i = 1; i <= pdf.numPages; i++) {
         setProgressText(`Rendering page ${i} of ${pdf.numPages}...`);
         const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        const viewport = page.getViewport({ scale: dpi / 72 });
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
         const ctx = canvas.getContext("2d");
 
         if (ctx) {
           await page.render({ canvasContext: ctx, viewport }).promise;
 
           const mimeType = selectedFormat === "png" ? "image/png" : "image/jpeg";
-          const blob = await new Promise<Blob>((resolve) => {
-            canvas.toBlob((b) => resolve(b!), mimeType, 0.92);
+          const encoded = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((b) => b ? resolve(b) : reject(new Error("This page is too large to export at the selected resolution.")), mimeType, 0.92);
           });
+          const blob = await setImageDensity(encoded, dpi);
 
           renderedList.push({
             pageNumber: i,
@@ -127,10 +129,10 @@ export default function PdfToImagesPage({
     }
   };
 
-  const handleResolutionChange = (newScale: number) => {
-    setResolution(newScale);
+  const handleResolutionChange = (dpi: 150 | 300) => {
+    setResolution(dpi);
     if (file) {
-      renderPdfPages(file, format, newScale);
+      renderPdfPages(file, format, dpi);
     }
   };
 
@@ -282,9 +284,9 @@ export default function PdfToImagesPage({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => handleResolutionChange(1.5)}
+                    onClick={() => handleResolutionChange(150)}
                     className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      resolution === 1.5
+                      resolution === 150
                         ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
                         : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
                     }`}
@@ -293,9 +295,9 @@ export default function PdfToImagesPage({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleResolutionChange(2.5)}
+                    onClick={() => handleResolutionChange(300)}
                     className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      resolution === 2.5
+                      resolution === 300
                         ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
                         : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
                     }`}

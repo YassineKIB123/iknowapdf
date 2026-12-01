@@ -35,6 +35,15 @@ import {
 
 type TargetFormat = "pdf" | "docx" | "xlsx" | "pptx" | "txt" | "pdfa";
 
+const FORMAT_NAMES: Record<TargetFormat, string> = {
+  pdf: "PDF",
+  docx: "Word",
+  xlsx: "Excel",
+  pptx: "PowerPoint",
+  txt: "TXT",
+  pdfa: "PDF",
+};
+
 interface ConversionOption {
   id: TargetFormat;
   label: string;
@@ -170,7 +179,7 @@ export default function UniversalConverterPage({
             .map((code) => OCR_LANGUAGES.find((l) => l.code === code)?.label || code)
             .join(" + ");
           const pages = r.ocrPages.length === 1 ? "Page" : "Pages";
-          ocrNote = ` ${pages} ${formatPageList(r.ocrPages)} had no usable text layer (scanned or unmapped fonts) and were read with OCR (${names}). Check that text for mistakes.`;
+          ocrNote = ` Used OCR (${names}) on ${pages.toLowerCase()} ${formatPageList(r.ocrPages)}. Check the recognized text for mistakes.`;
         };
 
         if (selectedFormat === "docx") {
@@ -241,7 +250,7 @@ export default function UniversalConverterPage({
       id: "docx",
       label: "Microsoft Word",
       ext: ".docx",
-      desc: "Editable Word document with reconstructed paragraphs",
+      desc: "Editable text with support for simple tables, columns and images",
       icon: FileText,
     },
     {
@@ -429,7 +438,7 @@ export default function UniversalConverterPage({
                     </option>
                   ))}
                 </select>
-                <span>Only used for pages without copyable text.</span>
+                <span>Used to read text from scans and images.</span>
               </label>
             )}
 
@@ -463,7 +472,7 @@ export default function UniversalConverterPage({
                 ) : (
                   <>
                     <Download className="h-4 w-4 text-white" />
-                    <span>{t.toolUi.convert.convertBtn}</span>
+                    <span>{t.toolUi.convert.convertBtn.replace("{format}", FORMAT_NAMES[selectedFormat])}</span>
                   </>
                 )}
               </button>

@@ -152,6 +152,7 @@ export interface Translations {
       recommendedDesc: string;
       extreme: string;
       extremeDesc: string;
+      targetMissed: string;
       lossless: string;
       losslessDesc: string;
       compressBtn: string;
@@ -433,9 +434,10 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recommended",
-      "recommendedDesc": "Good balance of compression and visual clarity",
+      "recommendedDesc": "Compress scans while preserving selectable text and fillable forms",
       "extreme": "Extreme Compression",
-      "extremeDesc": "Maximum size reduction for email and uploads",
+      "extremeDesc": "Higher compression for image-only scans",
+      "targetMissed": "The smallest result was {size}. It exceeds the {limit} limit.",
       "lossless": "Lossless / High Quality",
       "losslessDesc": "Preserve maximum vector & image fidelity",
       "compressBtn": "Compress PDF Document",
@@ -491,7 +493,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "signing": "Applying Signatures..."
     },
     "convert": {
-      "convertBtn": "Convert to PDF",
+      "convertBtn": "Convert to {format}",
       "converting": "Converting File...",
       "downloadBtn": "Download Converted File"
     },
@@ -715,9 +717,10 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recommandé",
-      "recommendedDesc": "Bon équilibre entre compression et netteté visuelle",
+      "recommendedDesc": "Compresse les scans et conserve le texte sélectionnable et les formulaires",
       "extreme": "Compression maximale",
-      "extremeDesc": "Taille minimale idéale pour emails et formulaires",
+      "extremeDesc": "Compression plus forte pour les scans sans texte sélectionnable",
+      "targetMissed": "Le résultat le plus petit fait {size}. Il dépasse la limite de {limit}.",
       "lossless": "Sans perte / Haute qualité",
       "losslessDesc": "Conserve la qualité maximale des images et vecteurs",
       "compressBtn": "Compresser le document PDF",
@@ -773,7 +776,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "signing": "Application des signatures..."
     },
     "convert": {
-      "convertBtn": "Convertir en PDF",
+      "convertBtn": "Convertir en {format}",
       "converting": "Conversion en cours...",
       "downloadBtn": "Télécharger le fichier converti"
     },
@@ -997,9 +1000,10 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recomendado",
-      "recommendedDesc": "Equilibrio ideal entre reducción de peso y nitidez visual",
+      "recommendedDesc": "Comprime escaneos y conserva el texto seleccionable y los formularios",
       "extreme": "Compresión máxima",
-      "extremeDesc": "El menor tamaño posible para correos y envíos",
+      "extremeDesc": "Mayor compresión para escaneos sin texto seleccionable",
+      "targetMissed": "El resultado más pequeño ocupa {size}. Supera el límite de {limit}.",
       "lossless": "Sin pérdidas / Alta calidad",
       "losslessDesc": "Conserva la máxima fidelidad en imágenes y vectores",
       "compressBtn": "Comprimir documento PDF",
@@ -1055,7 +1059,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "signing": "Aplicando firmas..."
     },
     "convert": {
-      "convertBtn": "Convertir a PDF",
+      "convertBtn": "Convertir a {format}",
       "converting": "Convirtiendo archivo...",
       "downloadBtn": "Descargar archivo convertido"
     },
@@ -1279,9 +1283,10 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Рекомендуемый",
-      "recommendedDesc": "Оптимальный баланс между сжатием и четкостью",
+      "recommendedDesc": "Сжимает сканы и сохраняет выделяемый текст и заполняемые формы",
       "extreme": "Максимальное сжатие",
-      "extremeDesc": "Наименьший размер файла для почты и загрузок",
+      "extremeDesc": "Усиленное сжатие сканов без выделяемого текста",
+      "targetMissed": "Минимальный размер — {size}. Это больше лимита {limit}.",
       "lossless": "Без потерь / Высокое качество",
       "losslessDesc": "Максимальное сохранение графики и векторных шрифтов",
       "compressBtn": "Сжать документ PDF",
@@ -1337,7 +1342,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "signing": "Добавление подписей..."
     },
     "convert": {
-      "convertBtn": "Конвертировать в PDF",
+      "convertBtn": "Конвертировать в {format}",
       "converting": "Конвертация файла...",
       "downloadBtn": "Скачать готовый файл"
     },
@@ -1561,9 +1566,10 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "موصى به",
-      "recommendedDesc": "توازن مثالي بين تقليل الحجم والحفاظ على دقة المستند",
+      "recommendedDesc": "يضغط الصفحات الممسوحة ويحافظ على النص القابل للتحديد والنماذج",
       "extreme": "أقصى ضغط",
-      "extremeDesc": "أصغر حجم ممكن للملف مناسب للبريد الإلكتروني والمواقع",
+      "extremeDesc": "ضغط أقوى للصفحات الممسوحة دون نص قابل للتحديد",
+      "targetMissed": "أصغر حجم أمكن الوصول إليه هو {size}، وهو يتجاوز الحد {limit}.",
       "lossless": "بدون فقدان الجودة",
       "losslessDesc": "الحفاظ على أعلى جودة للمتجهات والرسومات والخطوط",
       "compressBtn": "ضغط مستند PDF",
@@ -1619,7 +1625,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "signing": "جاري تطبيق التوقيعات..."
     },
     "convert": {
-      "convertBtn": "تحويل إلى PDF",
+      "convertBtn": "تحويل إلى {format}",
       "converting": "جاري تحويل الملف...",
       "downloadBtn": "تحميل الملف المحول"
     },

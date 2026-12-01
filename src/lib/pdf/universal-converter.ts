@@ -3,7 +3,9 @@ const loadPdfLib = () => import("pdf-lib");
 const loadJSZip = async () => (await import("jszip")).default;
 import { loadPdfJs } from "./pdf-utils";
 import { buildParagraphs, documentBodySize, readPdfText, type ReadPdfProgress } from "./pdf-text";
+import { createWordDocument, findTables } from "./pdf-to-word";
 import type { OcrLanguage } from "@/lib/ocr/ocr";
+import type { PDFDocument as PdfDocument } from "pdf-lib";
 
 declare global {
   interface Window {
@@ -87,7 +89,32 @@ function sanitizeWinAnsiText(text: string): string {
     .replace(/[\x00-\x1F\x7F-\x9F]/g, " ");
 }
 
-async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promise<Uint8Array> {
+function loadOfficeImage(dataUrl: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = dataUrl;
+  return image.decode().then(() => image);
+}
+
+async function embedOfficeImage(pdf: PdfDocument, url: string) {
+  if (/^data:image\/(?:png|jpe?g);base64,/i.test(url)) {
+    return /^data:image\/png/i.test(url) ? pdf.embedPng(url) : pdf.embedJpg(url);
+  }
+  const image = await loadOfficeImage(url);
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 2200 / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The browser could not decode an embedded image.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  try {
+    return await pdf.embedPng(canvas.toDataURL("image/png"));
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+async function unicodeTextToPDFViaCanvas(title: string, rawText: string, images?: ReadonlyMap<string, string>): Promise<Uint8Array> {
   const { PDFDocument, PageSizes } = await loadPdfLib();
   const pdfDoc = await PDFDocument.create();
   const A4_W = PageSizes.A4[0];
@@ -112,6 +139,10 @@ async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promis
   const wrappedLines: { text: string; isHeader: boolean }[] = [];
 
   for (const rawLine of rawLines) {
+    if (images?.has(rawLine)) {
+      wrappedLines.push({ text: rawLine, isHeader: false });
+      continue;
+    }
     if (rawLine.trim() === "") {
       wrappedLines.push({ text: "", isHeader: false });
       continue;
@@ -162,6 +193,27 @@ async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promis
 
     while (lineCursor < wrappedLines.length && y < canvasH - margin) {
       const item = wrappedLines[lineCursor];
+      const imageUrl = images?.get(item.text);
+      if (imageUrl) {
+        const image = await loadOfficeImage(imageUrl).catch(() => null);
+        if (!image) {
+          ctx.font = bodyFont;
+          ctx.fillStyle = "#1e293b";
+          ctx.fillText("[Embedded image could not be rendered]", textX, y);
+          y += lineHeight;
+          lineCursor++;
+          continue;
+        }
+        const availableHeight = canvasH - margin - y;
+        const scale = Math.min(SCALE * 0.75, maxLineW / image.naturalWidth, (canvasH - margin * 2 - 30 * SCALE) / image.naturalHeight);
+        if (image.naturalHeight * scale > availableHeight && y > margin + 30 * SCALE) break;
+        const w = image.naturalWidth * scale;
+        const h = image.naturalHeight * scale;
+        ctx.drawImage(image, isRTL ? canvasW - margin - w : margin, y, w, h);
+        y += h + lineHeight;
+        lineCursor++;
+        continue;
+      }
       if (item.text.trim() !== "") {
         ctx.font = item.isHeader ? boldFont : bodyFont;
         ctx.fillStyle = item.isHeader ? "#0f172a" : "#1e293b";
@@ -194,14 +246,14 @@ async function unicodeTextToPDFViaCanvas(title: string, rawText: string): Promis
 
 export async function textToPDF(
   file: File,
-  options: { showTitle?: boolean } = {}
+  options: { showTitle?: boolean; images?: ReadonlyMap<string, string> } = {}
 ): Promise<Uint8Array> {
   const text = await file.text();
   const cleanTitle = options.showTitle === false ? "" : file.name.replace(/\.[^/.]+$/, "");
   const safeTitle = sanitizeWinAnsiText(cleanTitle);
 
   if (hasNonWinAnsiCharacters(text) || hasNonWinAnsiCharacters(cleanTitle)) {
-    return await unicodeTextToPDFViaCanvas(cleanTitle, text);
+    return await unicodeTextToPDFViaCanvas(cleanTitle, text, options.images);
   }
 
   const { PDFDocument, rgb, StandardFonts, PageSizes } = await loadPdfLib();
@@ -220,6 +272,10 @@ export async function textToPDF(
   const wrappedLines: { text: string; isHeader: boolean }[] = [];
 
   for (const rawLine of rawLines) {
+    if (options.images?.has(rawLine)) {
+      wrappedLines.push({ text: rawLine, isHeader: false });
+      continue;
+    }
     if (rawLine.trim() === "") {
       wrappedLines.push({ text: "", isHeader: false });
       continue;
@@ -281,6 +337,24 @@ export async function textToPDF(
       currentPage = pdfDoc.addPage(PageSizes.A4);
       y = pageHeight - margin;
     }
+    const imageUrl = options.images?.get(line.text);
+    if (imageUrl) {
+      const image = await embedOfficeImage(pdfDoc, imageUrl).catch(() => null);
+      if (!image) {
+        currentPage.drawText("[Embedded image could not be rendered]", { x: margin, y, size: fontSize, font });
+        y -= lineHeight;
+        continue;
+      }
+      const scale = Math.min(0.75, maxLineWidth / image.width, (pageHeight - margin * 2) / image.height);
+      const { width, height } = image.scale(scale);
+      if (y - height < margin) {
+        currentPage = pdfDoc.addPage(PageSizes.A4);
+        y = pageHeight - margin;
+      }
+      currentPage.drawImage(image, { x: margin, y: y - height, width, height });
+      y -= height + lineHeight;
+      continue;
+    }
 
     if (line.text.trim() !== "") {
       currentPage.drawText(line.text, {
@@ -314,8 +388,17 @@ export async function wordToPDF(file: File): Promise<Uint8Array> {
 
   const arrayBuffer = await file.arrayBuffer();
   if (typeof mammothLib.convertToHtml === "function") {
-    const { value: html } = await mammothLib.convertToHtml({ arrayBuffer });
+    const { value: html }: { value: string } = await mammothLib.convertToHtml({ arrayBuffer });
+    const images = new Map<string, string>();
+    const marker = crypto.randomUUID();
     const structuredText = html
+      .replace(/<img\b[^>]*>/gi, (tag) => {
+        const url = tag.match(/\bsrc="(data:image\/[^"]+)"/i)?.[1];
+        if (!url) return "";
+        const key = marker + "-" + images.size;
+        images.set(key, url);
+        return "\n" + key + "\n";
+      })
       .replace(/<h[1-3][^>]*>(.*?)<\/h[1-3]>/gi, "\n# $1\n")
       .replace(/<li[^>]*>(.*?)<\/li>/gi, "\n• $1")
       .replace(/<\/p>|<\/div>|<\/tr>|<br\s*\/?>/gi, "\n")
@@ -327,7 +410,7 @@ export async function wordToPDF(file: File): Promise<Uint8Array> {
     const textFile = new File([cleanText], file.name.replace(/\.docx?$/i, ".txt"), {
       type: "text/plain",
     });
-    return await textToPDF(textFile, { showTitle: false });
+    return await textToPDF(textFile, { showTitle: false, images });
   }
 
   const { value: rawText } = await mammothLib.extractRawText({ arrayBuffer });
@@ -338,136 +421,142 @@ export async function wordToPDF(file: File): Promise<Uint8Array> {
 }
 
 export async function powerpointToPDF(file: File): Promise<Uint8Array> {
-  const arrayBuffer = await file.arrayBuffer();
-  const [JSZip, { PDFDocument }] = await Promise.all([loadJSZip(), loadPdfLib()]);
-  const zip = await JSZip.loadAsync(arrayBuffer);
+  const [JSZip, { PDFDocument, StandardFonts, rgb }] = await Promise.all([loadJSZip(), loadPdfLib()]);
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const parser = new DOMParser();
+  const readXml = async (part: string) => {
+    const xml = await zip.file(part)?.async("string");
+    return xml ? parser.parseFromString(xml, "application/xml") : undefined;
+  };
+  const elements = (root: Document | Element | undefined, name: string) =>
+    root ? Array.from(root.getElementsByTagNameNS("*", name)) : [];
+  const first = (root: Document | Element | undefined, name: string): Element | undefined => elements(root, name)[0];
+  const relId = (element: Element, name: string) =>
+    Array.from(element.attributes).find((attr) => attr.localName === name && attr.namespaceURI)?.value;
+  const relTargets = async (part: string) => {
+    const xml = await readXml(part.replace(/([^/]+)$/, "_rels/$1.rels"));
+    return new Map(elements(xml, "Relationship").flatMap((rel) => {
+      const id = rel.getAttribute("Id");
+      const target = rel.getAttribute("Target");
+      if (!id || !target || rel.getAttribute("TargetMode") === "External") return [];
+      const url = new URL(target, "https://package.invalid/" + part);
+      return url.origin === "https://package.invalid" ? [[id, decodeURIComponent(url.pathname.slice(1))] as const] : [];
+    }));
+  };
 
-  const slideFiles = Object.keys(zip.files)
-    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
-    .sort((a, b) => {
-      const numA = parseInt(a.match(/slide(\d+)\.xml/i)?.[1] || "0", 10);
-      const numB = parseInt(b.match(/slide(\d+)\.xml/i)?.[1] || "0", 10);
-      return numA - numB;
-    });
+  const presentation = await readXml("ppt/presentation.xml");
+  const presentationRels = await relTargets("ppt/presentation.xml");
+  const ordered = elements(presentation, "sldId").map((slide) => presentationRels.get(relId(slide, "id") ?? ""));
+  const slideFiles = ordered.length && ordered.every((part): part is string => Boolean(part && zip.file(part)))
+    ? ordered
+    : Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name)).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true })
+    );
+  if (!slideFiles.length) throw new Error("No valid PowerPoint slides were found in this file.");
 
-  if (slideFiles.length === 0) {
-    throw new Error("No valid PowerPoint slides were found in this file.");
-  }
-
-  // File numbers are creation order. The order the author arranged the slides in lives in
-  // presentation.xml, so use that when it can be read.
-  try {
-    const presXml = await zip.files["ppt/presentation.xml"]?.async("text");
-    const relsXml = await zip.files["ppt/_rels/presentation.xml.rels"]?.async("text");
-    if (presXml && relsXml) {
-      const targets = new Map<string, string>();
-      for (const rel of relsXml.match(/<Relationship\b[^>]*>/g) || []) {
-        const id = rel.match(/\bId="([^"]+)"/)?.[1];
-        const target = rel.match(/\bTarget="([^"]+)"/)?.[1];
-        if (id && target) targets.set(id, target.startsWith("/") ? target.slice(1) : `ppt/${target}`);
-      }
-      const ordered: string[] = [];
-      for (const m of presXml.matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)) {
-        const path = targets.get(m[1]);
-        if (path && zip.files[path]) ordered.push(path);
-      }
-      if (ordered.length === slideFiles.length) {
-        slideFiles.splice(0, slideFiles.length, ...ordered);
-      }
-    }
-  } catch {
-    // Keep the file-number order.
-  }
-
-  const pdfDoc = await PDFDocument.create();
-  const SLIDE_W = 841.89;
-  const SLIDE_H = 473.56;
-  const SCALE = 2;
+  const slideSize = first(presentation, "sldSz");
+  const points = (value: string | null | undefined) => Number(value) / 12700;
+  const width = points(slideSize?.getAttribute("cx")) || 720;
+  const height = points(slideSize?.getAttribute("cy")) || 405;
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(SLIDE_W * SCALE);
-  canvas.height = Math.round(SLIDE_H * SCALE);
-  const ctx = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The browser could not create a slide canvas.");
 
-  for (let i = 0; i < slideFiles.length; i++) {
-    const xmlContent = await zip.files[slideFiles[i]].async("text");
-    const paragraphs: string[] = [];
+  const color = (element: Element | undefined) => {
+    const value = element?.getAttribute("val") ?? "";
+    return /^[0-9a-f]{6}$/i.test(value)
+      ? rgb(...[0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255) as [number, number, number])
+      : undefined;
+  };
 
-    const pMatches = xmlContent.match(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/g) || [];
-    for (const pXml of pMatches) {
-      const tMatches = pXml.match(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g) || [];
-      const line = tMatches
-        .map((t) =>
-          t
-            .replace(/<\/?a:t[^>]*>/g, "")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&quot;/g, '"')
-            .replace(/&apos;/g, "'")
-        )
-        .join("");
-      if (line.trim()) {
-        paragraphs.push(line.trim());
+  for (const part of slideFiles) {
+    const slide = await readXml(part);
+    const relationships = await relTargets(part);
+    const page = pdf.addPage([width, height]);
+    const background = color(first(first(slide, "bgPr"), "srgbClr"));
+    if (background) page.drawRectangle({ width, height, color: background });
+    let fallbackTop = 30;
+    const shapes = first(slide, "spTree");
+    for (const shape of Array.from(shapes?.children ?? [])) {
+      if (shape.localName !== "sp" && shape.localName !== "pic") continue;
+      const properties = first(shape, "spPr");
+      const transform = first(properties, "xfrm");
+      const offset = first(transform, "off");
+      const extents = first(transform, "ext");
+      const x = offset ? points(offset.getAttribute("x")) : 36;
+      const top = offset ? points(offset.getAttribute("y")) : fallbackTop;
+      const w = points(extents?.getAttribute("cx")) || width - x - 36;
+      const h = points(extents?.getAttribute("cy")) || height - top - 20;
+      if (w <= 0 || h <= 0) continue;
+
+      if (shape.localName === "pic") {
+        const blip = first(shape, "blip");
+        const imagePart = blip && relationships.get(relId(blip, "embed") ?? "");
+        const imageFile = imagePart && zip.file(imagePart);
+        if (!imagePart || !imageFile) continue;
+        const extension = imagePart.split(".").pop()?.toLowerCase() ?? "";
+        const mime = extension === "jpg" || extension === "jpeg" ? "image/jpeg"
+          : extension === "svg" ? "image/svg+xml" : "image/" + extension;
+        try {
+          const image = await embedOfficeImage(pdf, "data:" + mime + ";base64," + await imageFile.async("base64"));
+          page.drawImage(image, { x, y: height - top - h, width: w, height: h });
+        } catch {
+          page.drawText("[Embedded image could not be rendered]", { x, y: height - top - 12, size: 10, font });
+        }
+        continue;
       }
-    }
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#e11d48";
-    ctx.fillRect(0, 0, canvas.width, 10 * SCALE);
-
-    ctx.font = `bold ${10 * SCALE}px monospace`;
-    ctx.fillStyle = "#94a3b8";
-    ctx.textAlign = "right";
-    ctx.fillText(`SLIDE ${i + 1} / ${slideFiles.length}`, canvas.width - 36 * SCALE, canvas.height - 22 * SCALE);
-
-    const isRTL = paragraphs.some((p) => /[\u0600-\u06FF]/.test(p));
-    ctx.direction = isRTL ? "rtl" : "ltr";
-    ctx.textAlign = isRTL ? "right" : "left";
-    const startX = isRTL ? canvas.width - 48 * SCALE : 48 * SCALE;
-    const maxW = canvas.width - 96 * SCALE;
-
-    let y = 58 * SCALE;
-    paragraphs.forEach((para, idx) => {
-      if (y > canvas.height - 45 * SCALE) return;
-      const isTitle = idx === 0;
-      ctx.font = isTitle
-        ? `bold ${22 * SCALE}px system-ui, sans-serif`
-        : `${13.5 * SCALE}px system-ui, sans-serif`;
-      ctx.fillStyle = isTitle ? "#0f172a" : "#334155";
-
-      const words = (isTitle ? para : `• ${para}`).split(" ");
-      let line = "";
-      for (const word of words) {
-        const test = line ? `${line} ${word}` : word;
-        if (ctx.measureText(test).width <= maxW) {
-          line = test;
+      const fill = color(first(first(properties, "solidFill"), "srgbClr"));
+      if (fill) page.drawRectangle({ x, y: height - top - h, width: w, height: h, color: fill });
+      let textY = top + 4;
+      for (const paragraph of elements(first(shape, "txBody"), "p")) {
+        const text = elements(paragraph, "t").map((run) => run.textContent).join("");
+        if (!text.trim()) continue;
+        const style = first(paragraph, "rPr") ?? first(paragraph, "endParaRPr");
+        const size = Math.max(5, Number(style?.getAttribute("sz")) / 100 || 16);
+        const isBold = style?.getAttribute("b") === "1";
+        const selectedFont = isBold ? bold : font;
+        const textColor = color(first(style, "srgbClr")) ?? rgb(0.1, 0.12, 0.16);
+        const lineHeight = size * 1.25;
+        const bodyWidth = Math.max(1, w - 8);
+        if (hasNonWinAnsiCharacters(text)) {
+          canvas.width = Math.max(1, Math.ceil(bodyWidth * 2));
+          canvas.height = Math.ceil(lineHeight * 2);
+          context.font = (isBold ? "bold " : "") + size * 2 + "px Arial, sans-serif";
+          context.textBaseline = "top";
+          context.fillStyle = "rgb(" + [textColor.red, textColor.green, textColor.blue].map((v) => Math.round(v * 255)).join(",") + ")";
+          context.fillText(text, 0, 0, canvas.width);
+          const image = await pdf.embedPng(canvas.toDataURL("image/png"));
+          page.drawImage(image, { x: x + 4, y: height - textY - lineHeight, width: bodyWidth, height: lineHeight });
+          textY += lineHeight;
         } else {
-          ctx.fillText(line, startX, y);
-          y += (isTitle ? 28 : 20) * SCALE;
-          line = word;
+          const safe = sanitizeWinAnsiText(text);
+          const words = safe.match(/\S+\s*/g) ?? [];
+          let line = "";
+          for (const word of words) {
+            if (line && selectedFont.widthOfTextAtSize((line + word).trimEnd(), size) > bodyWidth) {
+              page.drawText(line.trimEnd(), { x: x + 4, y: height - textY - size, size, font: selectedFont, color: textColor });
+              textY += lineHeight;
+              line = "";
+            }
+            line += word;
+          }
+          if (line.trim()) {
+            const trimmed = line.trimEnd();
+            const fit = Math.min(size, size * bodyWidth / Math.max(1, selectedFont.widthOfTextAtSize(trimmed, size)));
+            page.drawText(trimmed, { x: x + 4, y: height - textY - fit, size: fit, font: selectedFont, color: textColor });
+            textY += lineHeight;
+          }
         }
       }
-      if (line && y <= canvas.height - 40 * SCALE) {
-        ctx.fillText(line, startX, y);
-        y += (isTitle ? 34 : 24) * SCALE;
-      }
-    });
-
-    const blob = await new Promise<Blob | null>((res) =>
-      canvas.toBlob((b) => res(b), "image/jpeg", 0.92)
-    );
-    if (blob) {
-      const jpgBytes = await blob.arrayBuffer();
-      const jpg = await pdfDoc.embedJpg(jpgBytes);
-      const page = pdfDoc.addPage([SLIDE_W, SLIDE_H]);
-      page.drawImage(jpg, { x: 0, y: 0, width: SLIDE_W, height: SLIDE_H });
+      if (!offset) fallbackTop = Math.max(fallbackTop, textY + 10);
     }
   }
-
-  canvas.width = 0;
-  canvas.height = 0;
-  return await pdfDoc.save({ useObjectStreams: true });
+  canvas.width = canvas.height = 0;
+  return pdf.save({ useObjectStreams: true });
 }
 
 export async function excelToPDF(file: File): Promise<Uint8Array> {
@@ -642,21 +731,6 @@ export async function pdfToText(file: File, opts: PdfReadOptions = {}): Promise<
   return { result: parts.join("\n\n") + "\n", ocrPages, ocrLanguages };
 }
 
-/** Splits text into runs of right-to-left and left-to-right words; spaces join the run before them. */
-function directionRuns(text: string, rtlParagraph: boolean): { text: string; rtl: boolean }[] {
-  const runs: { text: string; rtl: boolean }[] = [];
-  for (const token of text.split(/(\s+)/)) {
-    if (!token) continue;
-    const hasRtl = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(token);
-    const hasLtr = /[\p{L}]/u.test(token) && !hasRtl;
-    const last = runs[runs.length - 1];
-    const rtl = hasRtl ? true : hasLtr ? false : last ? last.rtl : rtlParagraph;
-    if (last && last.rtl === rtl) last.text += token;
-    else runs.push({ text: token, rtl });
-  }
-  return runs;
-}
-
 export async function pdfToWord(file: File, opts: PdfReadOptions = {}): Promise<PdfConversion<Blob>> {
   let docxLib = window.docx;
   if (!docxLib) {
@@ -670,51 +744,9 @@ export async function pdfToWord(file: File, opts: PdfReadOptions = {}): Promise<
       );
     }
   }
-  const { Document, Packer, Paragraph, TextRun, AlignmentType } = docxLib;
-
-  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, opts);
-  const bodySize = documentBodySize(pages);
-  const docChildren: any[] = [];
-
-  pages.forEach((page, pageIndex) => {
-    const paras = buildParagraphs(page, bodySize);
-    if (paras.length === 0) {
-      docChildren.push(new Paragraph({ children: [], pageBreakBefore: pageIndex > 0 }));
-      return;
-    }
-    paras.forEach((p, i) => {
-      // OCR sizes are estimates: OCR'd text is set at 11 pt.
-      const pt = page.source === "ocr" ? 11 : p.size;
-      const halfPoints = Math.max(12, Math.min(96, Math.round(pt * 2)));
-      const bold = p.bold || p.heading;
-      docChildren.push(
-        new Paragraph({
-          bidirectional: p.rtl,
-          alignment: p.align === "center" ? AlignmentType.CENTER : undefined,
-          pageBreakBefore: i === 0 && pageIndex > 0,
-          spacing: { before: p.heading ? 160 : 0, after: p.heading ? 120 : 160 },
-          keepNext: p.heading,
-          children: directionRuns(p.text, p.rtl).map(
-            (run) =>
-              new TextRun({
-                text: run.text,
-                bold,
-                boldComplexScript: bold,
-                size: halfPoints,
-                sizeComplexScript: halfPoints,
-                rightToLeft: run.rtl,
-              })
-          ),
-        })
-      );
-    });
-  });
-
-  const doc = new Document({
-    sections: [{ properties: {}, children: docChildren }],
-  });
-
-  return { result: await Packer.toBlob(doc), ocrPages, ocrLanguages };
+  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, { ...opts, wordLayout: true });
+  const doc = createWordDocument(docxLib, pages);
+  return { result: await docxLib.Packer.toBlob(doc), ocrPages, ocrLanguages };
 }
 
 export async function pdfToExcel(file: File, opts: PdfReadOptions = {}): Promise<PdfConversion<Blob>> {
@@ -731,14 +763,44 @@ export async function pdfToExcel(file: File, opts: PdfReadOptions = {}): Promise
     }
   }
 
-  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, opts);
+  const { pages, ocrPages, ocrLanguages } = await readPdfText(file, { ...opts, tableLayout: true });
   const workbook = xlsxLib.utils.book_new();
 
   for (const page of pages) {
-    const rows: string[][] = page.lines.map((l) => l.cells);
+    const tables = findTables(page.rules ?? [], page.lines);
+    const tableLines = new Set(tables.flatMap((table) => table.cells.flat(2)));
+    const sections = tables.map((table) => ({
+      y: table.y[0],
+      rows: table.cells.map((row) => row.map((cell) => cell.map((line) => line.text).join("\n"))),
+      table: true,
+    }));
+    for (const line of page.lines) {
+      if (tableLines.has(line)) continue;
+      const previous = sections[sections.length - 1];
+      if (previous && !previous.table && Math.abs(previous.y - line.baseline) < line.size * 0.4) {
+        previous.rows[0].push(...line.cells);
+      } else {
+        sections.push({ y: line.baseline, rows: [[...line.cells]], table: false });
+      }
+    }
+    const rows = sections.sort((a, b) => a.y - b.y).flatMap((section) => section.rows);
     const worksheet = xlsxLib.utils.aoa_to_sheet(
       rows.length > 0 ? rows : [["No tabular text detected"]]
     );
+    let rowIndex = 0;
+    for (const section of sections) {
+      for (const row of section.rows) {
+        if (section.table) row.forEach((value, column) => {
+          // Keep IDs with leading zeros and values beyond Excel's numerical precision as strings.
+          if (!/^-?(0|[1-9]\d*)(\.\d+)?$/.test(value) || value.replace(/\D/g, "").length > 15) return;
+          const decimals = value.split(".")[1]?.length ?? 0;
+          worksheet[xlsxLib.utils.encode_cell({ r: rowIndex, c: column })] = {
+            t: "n", v: Number(value), z: decimals ? "0." + "0".repeat(decimals) : "0",
+          };
+        });
+        rowIndex++;
+      }
+    }
     if (page.lines.some((l) => l.rtl) && page.lines.filter((l) => l.rtl).length > page.lines.length / 2) {
       worksheet["!views"] = [{ RTL: true }];
     }

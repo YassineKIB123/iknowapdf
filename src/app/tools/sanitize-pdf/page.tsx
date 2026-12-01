@@ -40,6 +40,7 @@ export default function SanitizePdfPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const hasSelectedOptions = stripInfoDict || stripXmpAndRebuildXref || flattenForms;
 
   const handleFileSelected = async (files: File[]) => {
     const selected = files[0];
@@ -49,7 +50,7 @@ export default function SanitizePdfPage() {
     try {
       const bytes = await selected.arrayBuffer();
       const { PDFDocument } = await import("pdf-lib");
-      const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pdfDoc = await PDFDocument.load(bytes, { updateMetadata: false });
       let fieldCount = 0;
       try {
         fieldCount = pdfDoc.getForm().getFields().length;
@@ -79,61 +80,25 @@ export default function SanitizePdfPage() {
   };
 
   const handleSanitizeAndDownload = async () => {
-    if (!file) return;
+    if (!file || isProcessing || !hasSelectedOptions) return;
     setIsProcessing(true);
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const bytes = await file.arrayBuffer();
-      const { PDFDocument, PDFName } = await import("pdf-lib");
-      const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-
-      if (flattenForms) {
-        try {
-          srcDoc.getForm().flatten();
-        } catch {
-          // Ignore if no valid AcroForm catalog exists
-        }
-      }
-
-      let targetDoc = srcDoc;
-      // If stripping incremental revision history and rebuilding XRef:
-      // If forms are flattened or no forms exist, copy pages to a fresh object graph.
-      // If user deliberately unchecked flattenForms to keep forms interactive, preserve srcDoc.
-      if (stripXmpAndRebuildXref && (flattenForms || (meta?.formFieldCount ?? 0) === 0)) {
-        const cleanDoc = await PDFDocument.create();
-        const copiedPages = await cleanDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-        copiedPages.forEach((p) => cleanDoc.addPage(p));
-        targetDoc = cleanDoc;
-      }
-
-      if (stripInfoDict) {
-        targetDoc.setTitle("");
-        targetDoc.setAuthor("");
-        targetDoc.setSubject("");
-        targetDoc.setKeywords([]);
-        targetDoc.setCreator("");
-        targetDoc.setProducer("");
-      }
-
-      // Explicitly delete catalog /Metadata (XMP stream) and /PieceInfo if present
-      if (stripXmpAndRebuildXref) {
-        try {
-          targetDoc.catalog.delete(PDFName.of("Metadata"));
-        } catch {}
-        try {
-          targetDoc.catalog.delete(PDFName.of("PieceInfo"));
-        } catch {}
-      }
-
-      const outBytes = await targetDoc.save({ useObjectStreams: true });
+      const { sanitizePdf } = await import("@/lib/pdf/sanitize-pdf");
+      const outBytes = await sanitizePdf(await file.arrayBuffer(), {
+        stripInfoDict,
+        stripXmpAndRebuildXref,
+        flattenForms,
+      });
       const outName = `sanitized_${file.name}`;
       downloadBlob(outBytes, outName);
-      setSuccessMessage(
-        `Success! Purged metadata, rebuilt single-generation XRef table${
-          flattenForms ? ", flattened interactive form fields," : ""
-        } and saved "${outName}".`
-      );
+      const changes = [
+        stripInfoDict && "Removed document information.",
+        stripXmpAndRebuildXref && "Removed XMP and rebuilt the PDF.",
+        flattenForms && "Flattened fillable form fields.",
+      ].filter(Boolean);
+      setSuccessMessage(`Saved "${outName}". ${changes.join(" ")}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to sanitize PDF.";
       setErrorMessage(msg);
@@ -146,17 +111,17 @@ export default function SanitizePdfPage() {
     <ToolLayout
       toolId="sanitize"
       title="Sanitize PDF, Strip Metadata & Flatten Forms Online"
-      description="Inspect and permanently strip hidden Author names, XMP streams, incremental revision history (/Prev), owner restrictions, and interactive form fields locally."
+      description="Remove PDF author details, timestamps, XMP metadata and old revisions in your browser. You can also flatten fillable forms."
       faqs={[
         {
           question: "What hidden metadata and history does this sanitizer remove?",
           answer:
-            "It purges the Document Information dictionary (/Info), deletes raw XML/XMP metadata streams (/Metadata), removes proprietary application PieceInfo dictionaries, and copies active pages into a fresh Cross-Reference (/XRef) object graph so deleted draft revisions cannot be recovered.",
+            "Choose which information to remove. Purge /Info removes author details and timestamps. Rebuild /XRef & Strip XMP removes XMP and private application data from the document, pages and embedded resources, then writes a fresh file.",
         },
         {
-          question: "Does this also flatten fillable PDF form fields and unlock owner restrictions?",
+          question: "Can I keep my fillable PDF form editable?",
           answer:
-            "Yes. You can toggle 'Flatten Interactive AcroForm Fields' to bake form inputs permanently into the page content stream, and our object-graph rebuild automatically strips administrative print/copy permission restrictions.",
+            "Yes. Leave Flatten Interactive Forms unchecked to keep your fields and their values editable. Select it to make the filled values part of the page.",
         },
         {
           question: "Does sanitizing metadata reduce visual quality?",
@@ -192,6 +157,7 @@ export default function SanitizePdfPage() {
               </div>
               <button
                 type="button"
+                disabled={isProcessing}
                 onClick={() => {
                   setFile(null);
                   setMeta(null);
@@ -248,6 +214,7 @@ export default function SanitizePdfPage() {
                     type="checkbox"
                     checked={stripInfoDict}
                     onChange={(e) => setStripInfoDict(e.target.checked)}
+                    disabled={isProcessing}
                     className="mt-0.5 accent-rose-600"
                   />
                   <div>
@@ -264,6 +231,7 @@ export default function SanitizePdfPage() {
                     type="checkbox"
                     checked={stripXmpAndRebuildXref}
                     onChange={(e) => setStripXmpAndRebuildXref(e.target.checked)}
+                    disabled={isProcessing}
                     className="mt-0.5 accent-rose-600"
                   />
                   <div>
@@ -271,7 +239,7 @@ export default function SanitizePdfPage() {
                       Rebuild /XRef & Strip XMP
                     </span>
                     <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                      Remove incremental revision history (/Prev), XMP XML, and owner locks.
+                      Remove XMP and private application data, then rewrite the file without old revisions.
                     </span>
                   </div>
                 </label>
@@ -280,6 +248,7 @@ export default function SanitizePdfPage() {
                     type="checkbox"
                     checked={flattenForms}
                     onChange={(e) => setFlattenForms(e.target.checked)}
+                    disabled={isProcessing || meta.formFieldCount === 0}
                     className="mt-0.5 accent-rose-600"
                   />
                   <div>
@@ -304,12 +273,12 @@ export default function SanitizePdfPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
               <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
                 <Sparkles className="h-3.5 w-3.5 text-rose-600" />
-                <span>Rebuilds a clean PDF container with zero hidden XMP or author traces.</span>
+                <span>Applies the selected options in your browser.</span>
               </span>
               <button
                 type="button"
                 onClick={handleSanitizeAndDownload}
-                disabled={isProcessing}
+                disabled={isProcessing || !hasSelectedOptions}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 disabled:opacity-40 transition-all"
               >
                 {isProcessing ? (
