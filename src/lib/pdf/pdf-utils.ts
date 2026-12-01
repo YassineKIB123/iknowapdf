@@ -214,7 +214,7 @@ export async function compressPDFDocument(
   targetKb?: number,
   onProgress?: (current: number, total: number) => void
 ): Promise<Uint8Array> {
-  const { PDFDocument } = await loadPdfLib();
+  const { PDFDocument, PDFName } = await loadPdfLib();
   file = await ensureUnlockedPdf(file);
   const buffer = await file.arrayBuffer();
   const originalDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
@@ -230,23 +230,17 @@ export async function compressPDFDocument(
   const streamCompressedBytes = await originalDoc.save({
     useObjectStreams: true,
     addDefaultPage: false,
+    updateFieldAppearances: false,
   });
+  const losslessBytes = streamCompressedBytes.length < file.size
+    ? streamCompressedBytes
+    : new Uint8Array(buffer);
 
-  // For "low" compression (if no strict KB cap), return lossless stream optimization if smaller than original
-  if (level === "low" && !targetKb) {
-    return streamCompressedBytes.length < file.size
-      ? streamCompressedBytes
-      : new Uint8Array(buffer);
-  }
-
-  // If stream compression already satisfies targetKb and saved >15%, return it immediately
-  if (
-    targetKb &&
-    streamCompressedBytes.length <= targetKb * 1024 &&
-    streamCompressedBytes.length < file.size * 0.85
-  ) {
-    return streamCompressedBytes;
-  }
+  if (level === "low" || (targetKb && losslessBytes.length <= targetKb * 1024)) return losslessBytes;
+  // A page-image rebuild cannot carry these structures or page annotations across.
+  if (["AcroForm", "Outlines", "Names", "StructTreeRoot", "OCProperties", "Dests", "PageLabels"]
+    .some((key) => originalDoc.catalog.has(PDFName.of(key))) ||
+    originalDoc.getPages().some((page) => (page.node.Annots()?.size() ?? 0) > 0)) return losslessBytes;
 
   // Perform canvas raster re-encoding via PDF.js for true size reduction on image/scanned PDFs
   let pdf: any = null;
@@ -255,6 +249,20 @@ export async function compressPDFDocument(
     const pdfjs = await loadPdfJs();
     pdf = await pdfjs.getDocument({ data: buffer.slice(0), isEvalSupported: false }).promise;
     const numPages = pdf.numPages;
+    const imageOperators = [pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintImageXObjectRepeat];
+    const vectorOperators = [pdfjs.OPS.stroke, pdfjs.OPS.fill, pdfjs.OPS.eoFill, pdfjs.OPS.fillStroke, pdfjs.OPS.eoFillStroke];
+    for (let i = 1; i <= numPages; i++) {
+      const page = await pdf.getPage(i);
+      try {
+        const { items } = await page.getTextContent();
+        if (items.some((item: { str?: string }) => item.str?.trim())) return losslessBytes;
+        const { fnArray } = await page.getOperatorList();
+        if (!fnArray.some((operation: number) => imageOperators.includes(operation)) ||
+          fnArray.some((operation: number) => vectorOperators.includes(operation))) return losslessBytes;
+      } finally {
+        page.cleanup();
+      }
+    }
 
     let scale = level === "extreme" ? 1.0 : 1.4;
     let quality = level === "extreme" ? 0.5 : 0.74;
@@ -330,9 +338,7 @@ export async function compressPDFDocument(
 
     return candidates[0];
   } catch {
-    return streamCompressedBytes.length < file.size
-      ? streamCompressedBytes
-      : new Uint8Array(buffer);
+    return losslessBytes;
   } finally {
     sharedCanvas.width = 0;
     sharedCanvas.height = 0;
@@ -351,19 +357,14 @@ export async function mergePDFs(files: File[]): Promise<Uint8Array> {
   }
 
   const { PDFDocument } = await loadPdfLib();
-  const mergedPdf = await PDFDocument.create();
+  const sources: { bytes: ArrayBuffer; doc: PDFDocument; indices: number[] }[] = [];
 
   for (const rawFile of files) {
     const file = await ensureUnlockedPdf(rawFile);
     try {
-      const arrayBuffer = await file.arrayBuffer();
-      const sourcePdf = await PDFDocument.load(arrayBuffer, {
-        ignoreEncryption: true,
-      });
-
-      const pageIndices = sourcePdf.getPageIndices();
-      const copiedPages = await mergedPdf.copyPages(sourcePdf, pageIndices);
-      copiedPages.forEach((page) => mergedPdf.addPage(page));
+      const bytes = await file.arrayBuffer();
+      const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+      sources.push({ bytes, doc, indices: doc.getPageIndices() });
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : "Unknown error";
@@ -373,7 +374,8 @@ export async function mergePDFs(files: File[]): Promise<Uint8Array> {
     }
   }
 
-  return await mergedPdf.save({ useObjectStreams: true });
+  const { selectPdfPages } = await import("./pdf-page-selection");
+  return selectPdfPages(sources);
 }
 
 /**
@@ -677,17 +679,13 @@ export function parsePageRangeString(rangeStr: string, totalPages: number): numb
 export async function splitPDF(file: File, pageRangeStr: string): Promise<Uint8Array> {
   const { PDFDocument } = await loadPdfLib();
   const bytes = await (await ensureUnlockedPdf(file)).arrayBuffer();
-  const sourcePdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const sourcePdf = await PDFDocument.load(bytes, { updateMetadata: false });
   const totalPages = sourcePdf.getPageCount();
 
   const pageIndices = parsePageRangeString(pageRangeStr, totalPages);
 
-  const targetPdf = await PDFDocument.create();
-  const copiedPages = await targetPdf.copyPages(sourcePdf, pageIndices);
-
-  copiedPages.forEach((page) => targetPdf.addPage(page));
-
-  return await targetPdf.save({ useObjectStreams: true });
+  const { selectPdfPages } = await import("./pdf-page-selection");
+  return selectPdfPages([{ bytes, doc: sourcePdf, indices: pageIndices }]);
 }
 
 export interface SignaturePlacement {

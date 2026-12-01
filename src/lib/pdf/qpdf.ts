@@ -69,7 +69,11 @@ export interface QpdfResult {
  * Runs qpdf with `args`. The input is available as "/in.pdf"; write output to "/out.pdf".
  * Passwords must be passed as `--password=...` (never logged by this module).
  */
-export async function runQpdf(args: string[], input: Uint8Array): Promise<QpdfResult> {
+export async function runQpdf(
+  args: string[],
+  input: Uint8Array,
+  additionalFiles: ReadonlyMap<string, Uint8Array> = new Map()
+): Promise<QpdfResult> {
   const factory = await loadFactory();
   const lines: string[] = [];
 
@@ -92,6 +96,7 @@ export async function runQpdf(args: string[], input: Uint8Array): Promise<QpdfRe
   const qpdf = await pending;
 
   qpdf.FS.writeFile("/in.pdf", input);
+  for (const [name, data] of additionalFiles) qpdf.FS.writeFile(name, data);
   let code: number;
   try {
     code = qpdf.callMain(args);

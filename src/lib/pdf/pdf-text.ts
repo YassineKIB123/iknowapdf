@@ -7,6 +7,7 @@
  *   (scans) are read with OCR in the browser instead.
  */
 import { loadPdfJs } from "./pdf-utils";
+import { getPageGraphics, type PdfBox, type PdfRule } from "./pdf-page-graphics";
 import { isGarbledTextLayer } from "./text-quality";
 import type { OcrLanguage, OcrLine, OcrSession } from "@/lib/ocr/ocr";
 
@@ -27,16 +28,29 @@ export interface PdfLine {
   cells: string[];
   /** The line has a very wide gap (table row or side-by-side columns): never merge it. */
   hasWideGap: boolean;
-  /** Tesseract paragraph index (OCR pages only). */
+  /** Tesseract paragraph index when this line came from OCR. */
   ocrParagraph?: number;
+  runs?: PdfTextRun[];
+}
+
+interface PdfTextRun {
+  text: string;
+  size: number;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface PdfImageRegion extends PdfBox {
+  data: Uint8Array;
 }
 
 export interface PdfPageText {
   pageNumber: number;
   width: number;
   height: number;
-  source: "text" | "ocr";
   lines: PdfLine[];
+  images?: PdfImageRegion[];
+  rules?: PdfRule[];
 }
 
 export interface PdfParagraph {
@@ -46,6 +60,8 @@ export interface PdfParagraph {
   bold: boolean;
   heading: boolean;
   align: "start" | "center";
+  ocr: boolean;
+  runs?: PdfTextRun[];
 }
 
 export interface ReadPdfProgress {
@@ -60,6 +76,8 @@ export interface ReadPdfOptions {
   /** Languages for pages that need OCR. Empty or missing = guess from the document. */
   ocrLanguages?: OcrLanguage[];
   onProgress?: (p: ReadPdfProgress) => void;
+  wordLayout?: boolean;
+  tableLayout?: boolean;
 }
 
 export interface ReadPdfResult {
@@ -96,6 +114,7 @@ interface Glyph {
   width: number;
   size: number;
   bold: boolean;
+  italic: boolean;
 }
 
 type Dir = "r" | "l" | "n";
@@ -111,44 +130,64 @@ function classify(str: string): Dir {
  * Each piece's own text is already in reading order (pdf.js handles that); what is wrong is the
  * order of the pieces inside right-to-left runs.
  */
-function visualToLogical(pieces: string[], rtlLine: boolean): string {
-  const dirs = pieces.map(classify);
+function visualToLogical<T extends { text: string }>(pieces: T[], rtlLine: boolean): T[] {
+  const dirs = pieces.map((piece) => classify(piece.text));
   // Neutral pieces (spaces, punctuation) take the direction of their neighbours when both agree.
   for (let i = 0; i < dirs.length; i++) {
     if (dirs[i] !== "n") continue;
     let before: Dir = "n";
     for (let j = i - 1; j >= 0 && before === "n"; j--) before = dirs[j];
     let after: Dir = "n";
-    for (let j = i + 1; j < dirs.length && after === "n"; j++) after = classify(pieces[j]);
+    for (let j = i + 1; j < dirs.length && after === "n"; j++) after = dirs[j];
     dirs[i] = before === after && before !== "n" ? before : rtlLine ? "r" : "l";
   }
-  const runs: { dir: Dir; pieces: string[] }[] = [];
+  const runs: { dir: Dir; pieces: T[] }[] = [];
   pieces.forEach((p, i) => {
     const last = runs[runs.length - 1];
     if (last && last.dir === dirs[i]) last.pieces.push(p);
     else runs.push({ dir: dirs[i], pieces: [p] });
   });
   if (rtlLine) runs.reverse();
-  return runs.map((r) => (r.dir === "r" ? [...r.pieces].reverse() : r.pieces).join("")).join("");
+  return runs.flatMap((r) => r.dir === "r" ? r.pieces.reverse() : r.pieces);
 }
 
 /**
  * Collapses whitespace and turns Arabic presentation forms (the shaped glyph codes many PDFs
  * store, such as U+FEDF) back into normal letters, so the text can be searched and edited.
  */
-function tidySpaces(text: string): string {
+function collapseSpaces(text: string): string {
   return text
     .replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (s) => s.normalize("NFKC"))
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\s+/g, " ");
+}
+
+function styleRuns(pieces: PdfTextRun[]): PdfTextRun[] {
+  const runs: PdfTextRun[] = [];
+  for (const piece of pieces) {
+    const prev = runs[runs.length - 1];
+    let text = collapseSpaces(piece.text);
+    if (!prev || prev.text.endsWith(" ")) text = text.trimStart();
+    if (!text) continue;
+    if (prev && prev.bold === piece.bold && prev.italic === piece.italic && prev.size === piece.size) {
+      prev.text += text;
+    } else {
+      runs.push({ ...piece, text });
+    }
+  }
+  const last = runs[runs.length - 1];
+  if (last) {
+    last.text = last.text.trimEnd();
+    if (!last.text) runs.pop();
+  }
+  return runs;
 }
 
 /** Builds one line from glyphs that share a baseline. */
-function glyphsToLine(glyphs: Glyph[]): PdfLine | null {
+function glyphsToLine(glyphs: Glyph[], wordLayout: boolean): PdfLine | null {
   glyphs.sort((a, b) => a.x - b.x);
   const size = glyphs.reduce((m, g) => Math.max(m, g.size), 0) || 10;
   // Visual pieces with explicit spaces, split into cells at gaps wider than a normal space.
-  const cells: string[][] = [[]];
+  const cells: PdfTextRun[][] = [[]];
   const wideAfter: boolean[] = []; // per cell boundary: gap wide enough to keep visible in text
   let prev: Glyph | null = null;
   for (const g of glyphs) {
@@ -158,26 +197,32 @@ function glyphsToLine(glyphs: Glyph[]): PdfLine | null {
       if (gap > s * 0.6) {
         cells.push([]);
         wideAfter.push(gap > s * 1.5);
-      } else if (gap > s * 0.15 && !/\s$/.test(prev.str) && !/^\s/.test(g.str)) cells[cells.length - 1].push(" ");
+      } else if (gap > s * 0.15 && !/\s$/.test(prev.str) && !/^\s/.test(g.str)) {
+        cells[cells.length - 1].push({ text: " ", size: prev.size, bold: prev.bold, italic: prev.italic });
+      }
     }
-    cells[cells.length - 1].push(g.str);
+    cells[cells.length - 1].push({ text: g.str, size: g.size, bold: g.bold, italic: g.italic });
     prev = g;
   }
   const visual = glyphs.map((g) => g.str).join("");
   const rtl = isRtlText(visual);
-  const cellTexts = cells.map((c) => tidySpaces(visualToLogical(c, rtl)));
+  const logicalCells = cells.map((cell) => visualToLogical(cell, rtl));
+  const cellTexts = logicalCells.map((cell) => collapseSpaces(cell.map((piece) => piece.text).join("")).trim());
   if (cellTexts.every((c) => !c)) return null;
   // Reading order: right to left for RTL lines. Wide gaps stay visible as four spaces.
   const order = cellTexts.map((_, i) => i);
   if (rtl) order.reverse();
   let text = "";
-  order.forEach((ci, k) => {
+  const runs: PdfTextRun[] = [];
+  order.forEach((ci) => {
     if (!cellTexts[ci]) return;
     if (text) {
       const boundary = rtl ? ci : ci - 1; // boundary index between this cell and the previous one read
       text += wideAfter[boundary] ? "    " : " ";
+      if (wordLayout) runs.push({ text: " ", size, bold: false, italic: false });
     }
     text += cellTexts[ci];
+    if (wordLayout) runs.push(...styleRuns(logicalCells[ci]));
   });
   const boldChars = glyphs.reduce((n, g) => n + (g.bold ? g.str.length : 0), 0);
   const first = glyphs[0];
@@ -192,6 +237,7 @@ function glyphsToLine(glyphs: Glyph[]): PdfLine | null {
     bold: boldChars > visual.length / 2,
     cells: cellTexts.filter(Boolean),
     hasWideGap: wideAfter.some(Boolean),
+    runs: wordLayout ? runs : undefined,
   };
 }
 
@@ -203,7 +249,8 @@ export function textItemsToLines(
   items: any[],
   vpTransform: number[],
   Util: { transform: (a: number[], b: number[]) => number[] },
-  fontNames: Map<string, string> = new Map()
+  fontNames: Map<string, string> = new Map(),
+  wordLayout = false
 ): PdfLine[] {
   const glyphs: Glyph[] = [];
   for (const item of items) {
@@ -211,13 +258,18 @@ export function textItemsToLines(
     if (item.str === "") continue; // EOL markers and glyphs without a character
     const m = Util.transform(vpTransform, item.transform);
     const size = Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]) || 10;
+    const width = Math.abs(item.width || 0);
+    // PDF.js adds a synthetic space as wide as the gutter between text blocks.
+    if (wordLayout && width > size * 0.85 && /^\s+$/.test(item.str)) continue;
+    const fontName = fontNames.get(item.fontName) || "";
     glyphs.push({
       str: item.str,
       x: m[4],
       baseline: m[5],
-      width: Math.abs(item.width || 0),
+      width,
       size,
-      bold: /bold|black|heavy|semibold|demi/i.test(fontNames.get(item.fontName) || ""),
+      bold: /bold|black|heavy|semibold|demi/i.test(fontName),
+      italic: /italic|oblique|slanted/i.test(fontName),
     });
   }
   glyphs.sort((a, b) => a.baseline - b.baseline || a.x - b.x);
@@ -228,8 +280,26 @@ export function textItemsToLines(
   let groupSize = 0;
   const flush = () => {
     if (group.length === 0) return;
-    const line = glyphsToLine(group);
-    if (line) lines.push(line);
+    const addLine = (segment: Glyph[]) => {
+      const line = glyphsToLine(segment, wordLayout);
+      if (line) lines.push(line);
+    };
+    if (wordLayout) {
+      group.sort((a, b) => a.x - b.x);
+      let start = 0;
+      let right = group[0].x + group[0].width;
+      for (let i = 1; i < group.length; i++) {
+        const glyph = group[i];
+        if (glyph.x - right > Math.max(glyph.size, group[i - 1].size) * 1.5) {
+          addLine(group.slice(start, i));
+          start = i;
+        }
+        right = Math.max(right, glyph.x + glyph.width);
+      }
+      addLine(group.slice(start));
+    } else {
+      addLine(group);
+    }
     group = [];
   };
   for (const g of glyphs) {
@@ -248,20 +318,20 @@ export function textItemsToLines(
 // OCR lines -> lines
 // ------------------------------------------------------------------
 
-function ocrLinesToLines(ocrLines: OcrLine[], pxPerPt: number): PdfLine[] {
+function ocrLinesToLines(ocrLines: OcrLine[], pxPerPt: number, x = 0, y = 0, paragraphOffset = 0): PdfLine[] {
   return ocrLines.map((l) => {
     const size = l.rowHeight ? l.rowHeight / 0.93 / pxPerPt : (l.y1 - l.y0) / 1.2 / pxPerPt;
     return {
       text: l.text,
-      x: l.x0 / pxPerPt,
-      baseline: l.y1 / pxPerPt,
+      x: x + l.x0 / pxPerPt,
+      baseline: y + l.y1 / pxPerPt,
       width: (l.x1 - l.x0) / pxPerPt,
       size: Math.min(72, Math.max(6, size)),
       rtl: isRtlText(l.text),
       bold: false,
       cells: [l.text],
       hasWideGap: false,
-      ocrParagraph: l.paragraph,
+      ocrParagraph: paragraphOffset + l.paragraph,
     };
   });
 }
@@ -287,10 +357,9 @@ function bodyFontSize(lines: PdfLine[]): number {
   return best;
 }
 
-function joinLines(a: string, b: string, rtl: boolean): string {
+function joinsHyphen(a: string, b: string, rtl: boolean): boolean {
   // "docu-" + "ment" -> "document" (left-to-right scripts only).
-  if (!rtl && /\p{L}-$/u.test(a) && /^\p{Ll}/u.test(b)) return a.slice(0, -1) + b;
-  return `${a} ${b}`;
+  return !rtl && /\p{L}-$/u.test(a) && /^\p{Ll}/u.test(b);
 }
 
 /** Rebuilds paragraphs from one page's lines. */
@@ -307,7 +376,9 @@ export function buildParagraphs(page: PdfPageText, bodySize = bodyFontSize(page.
     l.width < span * 0.85 && Math.abs(l.x + l.width / 2 - mid) < span * 0.03 && l.x - left > span * 0.08;
 
   const startsNewParagraph = (prev: PdfLine, line: PdfLine): boolean => {
-    if (page.source === "ocr") return line.ocrParagraph !== prev.ocrParagraph || line.rtl !== prev.rtl;
+    if (line.ocrParagraph !== undefined || prev.ocrParagraph !== undefined) {
+      return line.ocrParagraph !== prev.ocrParagraph || line.rtl !== prev.rtl;
+    }
     if (line.rtl !== prev.rtl) return true;
     if (line.hasWideGap || prev.hasWideGap) return true; // table rows and columns stay apart
     if (Math.abs(line.size - prev.size) > Math.max(line.size, prev.size) * 0.15) return true;
@@ -330,15 +401,28 @@ export function buildParagraphs(page: PdfPageText, bodySize = bodyFontSize(page.
 
   return groups.map((g) => {
     const rtl = g.filter((l) => l.rtl).length > g.length / 2;
-    const text = g.slice(1).reduce((acc, l) => joinLines(acc, l.text, rtl), g[0].text);
+    const runs = g[0].runs?.map((run) => ({ ...run }));
+    let text = g[0].text;
+    for (const line of g.slice(1)) {
+      const dehyphenate = joinsHyphen(text, line.text, rtl);
+      text = (dehyphenate ? text.slice(0, -1) : text + " ") + line.text;
+      const last = runs?.[runs.length - 1];
+      if (last && line.runs) {
+        last.text = dehyphenate ? last.text.slice(0, -1) : last.text + " ";
+        runs.push(...line.runs.map((run) => ({ ...run })));
+      }
+    }
     const size = g.reduce((m, l) => m + l.size, 0) / g.length;
+    const ocr = g[0].ocrParagraph !== undefined;
     return {
       text,
       size,
       rtl,
       bold: g.every((l) => l.bold),
       // OCR line heights are too noisy to tell headings from body text.
-      heading: page.source === "text" && size >= bodySize * 1.18 && text.length < 200,
+      heading: !ocr && size >= bodySize * 1.18 && text.length < 200,
+      ocr,
+      runs,
       // Justified blocks share a left edge; centered lines don't (unless there is only one).
       align:
         g.every(isCentered) && (g.length === 1 || Math.max(...g.map((l) => l.x)) - Math.min(...g.map((l) => l.x)) > size * 0.5)
@@ -350,7 +434,7 @@ export function buildParagraphs(page: PdfPageText, bodySize = bodyFontSize(page.
 
 /** Most common font size across every page, for heading detection. */
 export function documentBodySize(pages: PdfPageText[]): number {
-  return bodyFontSize(pages.filter((p) => p.source === "text").flatMap((p) => p.lines));
+  return bodyFontSize(pages.flatMap((page) => page.lines.filter((line) => line.ocrParagraph === undefined)));
 }
 
 // ------------------------------------------------------------------
@@ -393,13 +477,73 @@ export function guessOcrLanguages(hintText: string, fontNames: string[]): OcrLan
 // Reader
 // ------------------------------------------------------------------
 
+export async function renderPdfRegion(page: any, region: PdfBox, maxScale = OCR_RENDER_SCALE) {
+  const { x, y, width, height } = region;
+  const scale = Math.min(maxScale, 4200 / Math.max(width, height), Math.sqrt(8_000_000 / (width * height)));
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Your browser couldn't create an image canvas.");
+  try {
+    await page.render({ canvasContext: ctx, viewport, transform: [1, 0, 0, 1, -x * scale, -y * scale] }).promise;
+    return canvas;
+  } catch (error) {
+    canvas.width = canvas.height = 0;
+    throw error;
+  }
+}
+
+function overlapsText(region: PdfBox, line: PdfLine) {
+  const overlapX = Math.min(region.x + region.width, line.x + line.width) - Math.max(region.x, line.x);
+  const overlapY = Math.min(region.y + region.height, line.baseline) - Math.max(region.y, line.baseline - line.size);
+  return overlapX > 0.65 * line.width && overlapY > 0.4 * line.size;
+}
+
+function hasScanText(lines: PdfLine[], confidence: number) {
+  // A single label or caption is weak evidence that an illustration is a scan.
+  return confidence >= 55 && lines.filter((line) => countMatches(line.text, /[\p{L}\p{N}]/gu) >= 6).length >= 2;
+}
+
+function hasArtworkOutsideText(canvas: HTMLCanvasElement, region: PdfBox, lines: PdfLine[]) {
+  const sample = document.createElement("canvas");
+  const size = 48;
+  sample.width = sample.height = size;
+  const context = sample.getContext("2d");
+  if (!context) return true;
+  context.drawImage(canvas, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  let foreground = 0;
+  let artwork = 0;
+  for (let i = 0; i < size * size; i++) {
+    const offset = i * 4;
+    const low = Math.min(data[offset], data[offset + 1], data[offset + 2]);
+    const high = Math.max(data[offset], data[offset + 1], data[offset + 2]);
+    if (data[offset + 3] < 128 || (low >= 200 && high - low < 40)) continue;
+    foreground++;
+    const x = region.x + (i % size + 0.5) * region.width / size;
+    const y = region.y + (Math.floor(i / size) + 0.5) * region.height / size;
+    const insideText = lines.some((line) => x >= line.x - 3 && x <= line.x + line.width + 3 &&
+      y >= line.baseline - line.size * 1.3 && y <= line.baseline + line.size * 0.3);
+    if (!insideText) artwork++;
+  }
+  return artwork > Math.max(size * size * 0.035, foreground * 0.4);
+}
+
+async function saveImageRegion(canvas: HTMLCanvasElement, region: PdfBox): Promise<PdfImageRegion | undefined> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  return blob ? { ...region, data: new Uint8Array(await blob.arrayBuffer()) } : undefined;
+}
+
 export async function readPdfText(file: File, opts: ReadPdfOptions = {}): Promise<ReadPdfResult> {
   const pdfjs = await loadPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
   const OPS = pdfjs.OPS || {};
   const imageOps = new Set(
-    [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintJpegXObject]
+    [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintJpegXObject,
+      OPS.paintImageXObjectRepeat, OPS.paintInlineImageXObjectGroup, OPS.paintImageMaskXObjectGroup]
       .filter((n) => typeof n === "number")
   );
 
@@ -408,6 +552,25 @@ export async function readPdfText(file: File, opts: ReadPdfOptions = {}): Promis
   let languages: OcrLanguage[] = opts.ocrLanguages?.length ? [...opts.ocrLanguages] : [];
   let session: OcrSession | null = null;
   let currentPage = 0;
+
+  async function readRegion(canvas: HTMLCanvasElement, region: PdfBox, languageHints: string, fontNames: string[], paragraphOffset = 0) {
+    if (languages.length === 0) languages = guessOcrLanguages(languageHints, fontNames);
+    const { createOcrSession, toOcrCanvas } = await import("@/lib/ocr/ocr");
+    session ??= createOcrSession(languages, (progress) =>
+      opts.onProgress?.({ page: currentPage, pageCount: pdf.numPages, ocr: true, ocrLoading: progress })
+    );
+    opts.onProgress?.({ page: currentPage, pageCount: pdf.numPages, ocr: true });
+    const ocrCanvas = toOcrCanvas(canvas, canvas.width, canvas.height);
+    try {
+      const { lines, confidence } = await session.readLines(ocrCanvas);
+      return {
+        lines: ocrLinesToLines(lines, ocrCanvas.width / region.width, region.x, region.y, paragraphOffset),
+        confidence,
+      };
+    } finally {
+      ocrCanvas.width = ocrCanvas.height = 0;
+    }
+  }
 
   try {
     for (let p = 1; p <= pdf.numPages; p++) {
@@ -422,6 +585,7 @@ export async function readPdfText(file: File, opts: ReadPdfOptions = {}): Promis
         // The operator list loads the fonts (names give bold and legacy-font hints) and shows images.
         const fontNames = new Map<string, string>();
         let hasImages = false;
+        let graphics: ReturnType<typeof getPageGraphics> | undefined;
         try {
           const ops = await page.getOperatorList();
           hasImages = ops.fnArray.some((fn: number) => imageOps.has(fn));
@@ -431,60 +595,82 @@ export async function readPdfText(file: File, opts: ReadPdfOptions = {}): Promis
               if (font?.name) fontNames.set(id, String(font.name));
             }
           }
+          if (opts.wordLayout || opts.tableLayout) graphics = getPageGraphics(ops, vp, pdfjs);
         } catch {
           // Fonts or images unavailable: decide from the text alone.
         }
 
         const letters = items.reduce((n, i) => n + countMatches(i.str, /[\p{L}\p{N}]/gu), 0);
         const garbled = isGarbledTextLayer(items, fontNames);
-        const scanned = letters < SCANNED_PAGE_MAX_CHARS && hasImages;
+        const scanned = letters < (opts.wordLayout ? 1 : SCANNED_PAGE_MAX_CHARS) && hasImages;
+        const needsFullOcr = garbled || scanned;
+        const hints = () => items.map((i) => i.str).join(" ");
+        const names = [...fontNames.values()];
+        const bounds: PdfBox = { x: 0, y: 0, width: vp.width, height: vp.height };
+        let lines: PdfLine[];
+        let fullOcrConfidence = 0;
+        let didOcr = needsFullOcr;
+        const images: PdfImageRegion[] = [];
 
-        if (!garbled && !scanned) {
-          pages.push({
-            pageNumber: p,
-            width: vp.width,
-            height: vp.height,
-            source: "text",
-            lines: textItemsToLines(items, vp.transform, pdfjs.Util, fontNames),
-          });
-          continue;
+        if (needsFullOcr) {
+          const rendered = await renderPdfRegion(page, bounds);
+          try {
+            const result = await readRegion(rendered, bounds, hints(), names);
+            lines = result.lines;
+            fullOcrConfidence = result.confidence;
+          } finally {
+            rendered.width = rendered.height = 0;
+          }
+        } else {
+          lines = textItemsToLines(items, vp.transform, pdfjs.Util, fontNames, opts.wordLayout || opts.tableLayout);
         }
 
-        if (languages.length === 0) {
-          languages = guessOcrLanguages(items.map((i) => i.str).join(" "), [...fontNames.values()]);
+        if (opts.wordLayout && graphics?.images.length) {
+          let paragraphOffset = 0;
+          const seen = new Set<string>();
+          for (const image of graphics.images) {
+            const key = [image.x, image.y, image.width, image.height].map(Math.round).join(",");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const largeImage = image.width >= vp.width * 0.5 && image.height >= vp.height * 0.12 &&
+              image.width * image.height >= vp.width * vp.height * 0.1;
+            const readImageText = !needsFullOcr && largeImage;
+            const canvas = await renderPdfRegion(page, image, readImageText ? OCR_RENDER_SCALE : 2);
+            try {
+              if (needsFullOcr && largeImage) {
+                const scannedLines = lines.filter((line) => overlapsText(image, line));
+                if (hasScanText(scannedLines, fullOcrConfidence) && !hasArtworkOutsideText(canvas, image, scannedLines)) continue;
+              }
+              if (readImageText) {
+                const result = await readRegion(canvas, image, hints(), names, paragraphOffset);
+                const recognized = result.lines.filter((line) => countMatches(line.text, /[\p{L}\p{N}]/gu) >= 3);
+                if (hasScanText(recognized, result.confidence) && !hasArtworkOutsideText(canvas, image, recognized)) {
+                  const added = recognized.filter((line) => !lines.some((existing) =>
+                    overlapsText({ x: existing.x - 2, y: existing.baseline - existing.size - 2,
+                      width: existing.width + 4, height: existing.size + 5 }, line)
+                  ));
+                  for (const line of recognized) paragraphOffset = Math.max(paragraphOffset, (line.ocrParagraph ?? 0) + 1);
+                  lines.push(...added);
+                  didOcr ||= added.length > 0;
+                  continue;
+                }
+              }
+              const saved = await saveImageRegion(canvas, image);
+              if (saved) images.push(saved);
+            } finally {
+              canvas.width = canvas.height = 0;
+            }
+          }
         }
-        if (!session) {
-          const { createOcrSession } = await import("@/lib/ocr/ocr");
-          const langs = languages;
-          session = createOcrSession(langs, (progress) =>
-            opts.onProgress?.({ page: currentPage, pageCount: pdf.numPages, ocr: true, ocrLoading: progress })
-          );
-        }
-        opts.onProgress?.({ page: p, pageCount: pdf.numPages, ocr: true });
 
-        const { toOcrCanvas } = await import("@/lib/ocr/ocr");
-        const renderVp = page.getViewport({ scale: OCR_RENDER_SCALE });
-        const rendered = document.createElement("canvas");
-        rendered.width = Math.round(renderVp.width);
-        rendered.height = Math.round(renderVp.height);
-        const ctx = rendered.getContext("2d");
-        if (!ctx) throw new Error("Your browser couldn't create an image canvas.");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, rendered.width, rendered.height);
-        await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
-        const canvas = toOcrCanvas(rendered, rendered.width, rendered.height);
-        rendered.width = rendered.height = 0;
-        const { lines } = await session.readLines(canvas);
-        const pxPerPt = canvas.width / vp.width;
-        canvas.width = canvas.height = 0;
-
-        ocrPages.push(p);
+        if (didOcr) ocrPages.push(p);
         pages.push({
           pageNumber: p,
           width: vp.width,
           height: vp.height,
-          source: "ocr",
-          lines: ocrLinesToLines(lines, pxPerPt),
+          lines,
+          images,
+          rules: graphics?.rules,
         });
       } finally {
         page.cleanup();

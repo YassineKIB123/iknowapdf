@@ -180,11 +180,10 @@ export default function OrganizePdfPage() {
   const buildPdf = async (indices: number[]): Promise<Uint8Array> => {
     if (!file) throw new Error("No file loaded.");
     const { PDFDocument } = await import("pdf-lib");
-    const source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
-    const out = await PDFDocument.create();
-    const copied = await out.copyPages(source, indices);
-    copied.forEach((page) => out.addPage(page));
-    return out.save({ useObjectStreams: true });
+    const bytes = await file.arrayBuffer();
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const { selectPdfPages } = await import("@/lib/pdf/pdf-page-selection");
+    return selectPdfPages([{ bytes, doc, indices }]);
   };
 
   const baseName = (file?.name ?? "document.pdf").replace(/\.pdf$/i, "");

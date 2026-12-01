@@ -7,6 +7,9 @@
 import { loadPdfJs } from "@/lib/pdf/pdf-utils";
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
 import { isGarbledTextLayer } from "@/lib/pdf/text-quality";
+import { renderPdfRegion, textItemsToLines } from "@/lib/pdf/pdf-text";
+import { getPageGraphics } from "@/lib/pdf/pdf-page-graphics";
+import type { PdfBox } from "@/lib/pdf/pdf-page-graphics";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -119,7 +122,7 @@ export interface OcrPageResult {
   page: number;
   text: string;
   /** "ocr" = recognized from pixels, "text-layer" = copied from the PDF's own text. */
-  source: "ocr" | "text-layer";
+  source: "ocr" | "text-layer" | "mixed";
   /** Tesseract's mean word confidence (0-100); only for source "ocr". */
   confidence?: number;
 }
@@ -361,7 +364,51 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
                 const layerText = textFromContent(content);
                 // A text layer from fonts without a Unicode map is gibberish: read the pixels instead.
                 if (countWordChars(layerText) >= MIN_TEXT_LAYER_CHARS && !isGarbledTextLayer(content.items || [])) {
-                  pages.push({ page: p, text: layerText, source: "text-layer" });
+                  const vp = page.getViewport({ scale: 1 });
+                  let images: PdfBox[] = [];
+                  try {
+                    images = getPageGraphics(await page.getOperatorList(), vp, pdfjs).images;
+                  } catch {
+                    // Selectable text can still be read when graphics are unavailable.
+                  }
+                  const boxes = images.filter((image) =>
+                    image.width >= vp.width * 0.5 && image.height >= vp.height * 0.12 &&
+                    image.width * image.height >= vp.width * vp.height * 0.1
+                  );
+                  const added: { y: number; text: string; confidence: number }[] = [];
+                  const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+                  const digitalLines = boxes.length ? textItemsToLines(content.items, vp.transform, pdfjs.Util) : [];
+                  const visited = new Set<string>();
+                  for (const box of boxes) {
+                    throwIfAborted(signal);
+                    const region = [box.x, box.y, box.width, box.height].map(Math.round).join(",");
+                    if (visited.has(region)) continue;
+                    visited.add(region);
+                    const existing = digitalLines.filter((line) => line.baseline >= box.y &&
+                      line.baseline <= box.y + box.height && line.x + line.width >= box.x &&
+                      line.x <= box.x + box.width).map((line) => normalize(line.text)).join("");
+                    const rendered = await renderPdfRegion(page, box, PDF_RENDER_SCALE);
+                    const crop = toOcrCanvas(rendered, rendered.width, rendered.height);
+                    rendered.width = rendered.height = 0;
+                    try {
+                      const { text, confidence } = await ocrCanvas(crop);
+                      if (confidence < 50) continue;
+                      const fresh = text.split("\n").filter((line) => {
+                        const key = normalize(line);
+                        return key.length >= 3 && !existing.includes(key);
+                      });
+                      if (fresh.length) added.push({ y: box.y, text: fresh.join("\n"), confidence });
+                    } finally {
+                      crop.width = crop.height = 0;
+                    }
+                  }
+                  if (added.length) {
+                    const digital = digitalLines.map((line) => ({ y: line.baseline, text: line.text }));
+                    const text = [...digital, ...added].sort((a, b) => a.y - b.y).map((line) => line.text).join("\n");
+                    pages.push({ page: p, text, source: "mixed", confidence: Math.min(...added.map((part) => part.confidence)) });
+                  } else {
+                    pages.push({ page: p, text: layerText, source: "text-layer" });
+                  }
                   continue;
                 }
               }

@@ -43,6 +43,7 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
   const [resultBytes, setResultBytes] = useState<Uint8Array | null>(null);
   const [savedRatio, setSavedRatio] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const missedTarget = Boolean(targetKb && resultBytes && resultBytes.length > targetKb * 1024);
 
   const handleFileSelected = (files: File[]) => {
     const selected = files[0];
@@ -232,7 +233,12 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
             </div>
 
             {/* Result Stats */}
-            {resultBytes && (
+            {missedTarget && resultBytes && targetKb && (
+              <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                {t.toolUi.compress.targetMissed.replace("{size}", formatBytes(resultBytes.length)).replace("{limit}", formatBytes(targetKb * 1024))}
+              </div>
+            )}
+            {resultBytes && !missedTarget && (
               <ToolSuccessAlert
                 message={
                   language === "AR"

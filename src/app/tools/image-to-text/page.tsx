@@ -34,7 +34,7 @@ const FAQS = [
   {
     question: "Can it read scanned PDFs?",
     answer:
-      "Yes. Each page of the PDF is rendered as an image and read with OCR. Pages that already contain selectable text are copied directly instead, which is exact and instant. Tick 'OCR every page' if a PDF has a broken or garbled text layer.",
+      "Yes. The tool copies selectable text and reads scans with OCR, including scan regions on pages that also contain selectable text. Choose OCR every page to read the page images throughout.",
   },
   {
     question: "Is my file uploaded to a server?",
@@ -220,7 +220,7 @@ export default function ImageToTextPage() {
   };
 
   const pageCount = results?.reduce((n, r) => n + r.pages.length, 0) ?? 0;
-  const ocrPages = results?.flatMap((r) => r.pages.filter((p) => p.source === "ocr")) ?? [];
+  const ocrPages = results?.flatMap((r) => r.pages.filter((p) => p.source !== "text-layer")) ?? [];
   const layerPages = pageCount - ocrPages.length;
   const avgConfidence =
     ocrPages.length > 0 ? Math.round(ocrPages.reduce((s, p) => s + (p.confidence ?? 0), 0) / ocrPages.length) : null;
@@ -344,8 +344,7 @@ export default function ImageToTextPage() {
                       className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-rose-600"
                     />
                     <span>
-                      OCR every page. By default, PDF pages that already have selectable text are copied directly; tick this
-                      if that text comes out garbled.
+                      OCR every page. Use this when the original text layer is inaccurate or automatic detection misses a scan.
                     </span>
                   </label>
                 )}
