@@ -24,7 +24,7 @@
         "Metadata"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sanitize",
@@ -151,7 +151,7 @@
             [
               "iKnowAPDF Sanitizer (in-browser)",
               "Yes (document-level fields)",
-              "Yes (pages copied into a new file)",
+              "Yes (the file is written anew)",
               "Yes",
               "No"
             ]
@@ -178,7 +178,7 @@
             },
             {
               "question": "Does stripping metadata affect searchable text?",
-              "answer": "No. Page content, fonts, and selectable text are copied unchanged. Bookmarks are not carried over when the file is rebuilt."
+              "answer": "No. Page content, fonts, selectable text, links and bookmarks stay as they are."
             }
           ]
         }
@@ -203,7 +203,7 @@
         "Data Privacy"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "compress",
@@ -265,7 +265,7 @@
           "items": [
             "Access Control (§ 164.312(a)(1)): The file stays on the workstation of the signed-in staff member instead of a third-party server.",
             "Audit Controls (§ 164.312(b)): Your existing endpoint monitoring still sees the file being opened and saved locally.",
-            "Integrity (§ 164.312(c)(1)): Merging and splitting copy pages without re-encoding them. Compression presets that rasterize pages reduce image quality, so check small print before sending.",
+            "Integrity (§ 164.312(c)(1)): Merging and splitting copy pages without re-encoding them. Compression makes pictures smaller, so check scanned pages for small print before sending.",
             "Transmission Security (§ 164.312(e)(1)): The document is not transmitted while it is being processed. How you send the finished file (email, portal) still needs to follow your usual safeguards."
           ]
         },
@@ -313,7 +313,7 @@
             },
             {
               "question": "Does compressing a medical PDF make small lab values harder to read?",
-              "answer": "It can. The Recommended and Extreme presets re-render each page as a JPEG image, which lowers sharpness and makes text non-selectable. For text-heavy reports, try Lossless / High Quality first and always check the output before sending."
+              "answer": "Text that is real text stays sharp, because the presets only make pictures smaller. A scanned page is one big picture, though, so small print on it can get softer. For scanned lab reports, try Lossless / High Quality first and always check the output before sending."
             }
           ]
         }
@@ -338,7 +338,7 @@
         "XRef"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-10-25",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sanitize",
@@ -423,7 +423,7 @@
             },
             {
               "question": "Why do cropped PDF pages sometimes still contain the cropped-out content?",
-              "answer": "Cropping usually only changes the visible /CropBox while the full page content stays in the file. To remove content, edit or white it out in the [PDF Editor](/tools/edit-pdf), which flattens the edited page into an image on export."
+              "answer": "Cropping usually only changes the visible /CropBox while the full page content stays in the file. To remove content, delete it or white it out in the [PDF Editor](/tools/edit-pdf), which takes it out of the page."
             },
             {
               "question": "Does rewriting the file change its size?",
@@ -451,15 +451,15 @@
         "Security"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-10-25",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "edit",
-        "title": "Edit, White Out & Flatten PDF Pages",
-        "description": "Delete text in place or cover areas with whiteout. Edited pages are exported as flattened images without the original text.",
+        "title": "Edit & White Out PDF Text",
+        "description": "Delete text in place or cover areas with whiteout. The words are taken out of the page, not just hidden.",
         "buttonText": "Open PDF Editor",
         "href": "/tools/edit-pdf",
-        "highlightText": "Edited pages are flattened"
+        "highlightText": "Removes the text itself"
       },
       "blocks": [
         {
@@ -494,7 +494,7 @@
         },
         {
           "type": "paragraph",
-          "text": "When you edit a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the edited page is re-drawn on a canvas at 2.5x scale with the original text hidden, and that page is replaced by a flattened image when you export. The exported page therefore contains no text operators for the words you removed. The trade-off: text on that page is no longer selectable or searchable."
+          "text": "When you delete a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the text operators that drew those words are taken out of the page's content. Parts of pictures under a whiteout box, such as a scanned page, are erased too. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the editor names the page after saving."
         },
         {
           "type": "step",
@@ -523,11 +523,11 @@
           "items": [
             {
               "question": "Can someone copy text that I deleted in the iKnowAPDF Editor?",
-              "answer": "Not from the edited page: after you apply changes, that page is exported as a flattened image without the old text stream. Always run the copy test on the final file to confirm."
+              "answer": "No. The deleted words are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
             },
             {
               "question": "What if my PDF has 50 pages and I only redact page 3?",
-              "answer": "Untouched pages are copied as normal vector pages; only the pages you edited are flattened into images."
+              "answer": "Only the parts you change are rewritten. All other text in the file stays real, selectable text."
             },
             {
               "question": "Should I also sanitize metadata after redacting?",
@@ -550,7 +550,7 @@
       "slug": "pdf-compression-lossless-lossy-guide",
       "title": "The Complete Guide to PDF Compression: Lossless vs. Lossy Browser Optimization",
       "seoTitle": "PDF Compression Explained: Lossless vs Lossy",
-      "description": "What makes PDFs large, how lossless object-stream packing differs from page rasterization, and which iKnowAPDF compression preset fits which document.",
+      "description": "What makes PDFs large, how lossless packing differs from making pictures smaller, and which iKnowAPDF compression preset fits which document.",
       "category": "compression",
       "tags": [
         "Compress PDF",
@@ -559,7 +559,7 @@
         "Optimization"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "compress",
@@ -597,11 +597,11 @@
         {
           "type": "heading2",
           "id": "lossless-vs-lossy-mechanics",
-          "text": "Lossless Object-Stream Packing vs. Page Rasterization"
+          "text": "Lossless Packing vs. Smaller Pictures"
         },
         {
           "type": "paragraph",
-          "text": "The iKnowAPDF compressor (`compressPDFDocument` in our source) offers three presets. It is worth knowing exactly what each one does, because two of them change how your pages are stored:"
+          "text": "The iKnowAPDF compressor (`compressPDFDocument` in our source) offers three presets. It is worth knowing exactly what each one does:"
         },
         {
           "type": "heading3",
@@ -612,13 +612,13 @@
           "type": "code",
           "title": "iKnowAPDF Compression Presets",
           "language": "text",
-          "code": "1. Lossless / High Quality (\"low\"):\n   - Clears document-level metadata (title, author, producer...)\n   - Re-saves with compressed object streams (useObjectStreams: true)\n   - Keeps original text, vectors and image bytes untouched\n   - Returns the original file if this doesn't make it smaller\n\n2. Recommended (\"recommended\"):\n   - Renders every page to an image at 1.4x scale (about 100 DPI)\n   - Encodes each page as a JPEG at quality 0.74\n   - Text becomes part of the image (no longer selectable)\n\n3. Extreme & size targets (\"extreme\" / targetKb):\n   - Renders pages at 1.0x scale (about 72 DPI), JPEG quality 0.5\n   - With a KB target: picks scale/quality from the per-page budget,\n     and runs a second, tighter pass if the first result is too big"
+          "code": "1. Lossless / High Quality (\"low\"):\n   - Drops metadata, thumbnails and private editing data\n   - Keeps one copy of duplicate fonts and pictures\n   - Packs the file structure into compressed object streams\n   - Text, vectors and pictures stay as they are\n\n2. Recommended (\"recommended\"):\n   - Everything above\n   - Pictures above about 150 DPI are scaled down to 150 DPI\n     and saved as JPEG at quality 0.72\n   - Text, links and form fields are kept\n\n3. Extreme (\"extreme\"):\n   - The same with 100 DPI and JPEG quality 0.5\n\nWith a KB target:\n   - Tries picture settings from 200 DPI down to 50 DPI\n     and keeps the best-looking result that fits\n   - Only if none fits, pages become pictures\n     (the tool tells you when that happens)"
         },
         {
           "type": "callout",
           "variant": "info",
           "title": "The Compressor Never Returns a Bigger File",
-          "text": "For Recommended and Extreme, the tool compares the original, the losslessly re-saved version, and the rasterized version, and gives you the smallest of the three. If your PDF is already well optimized, you may get the original back."
+          "text": "The tool compares every result with the original and gives you the smaller one. If your PDF is already well optimized, you may get the original back."
         },
         {
           "type": "comparisonTable",
@@ -637,15 +637,21 @@
             ],
             [
               "Recommended",
-              "Pages re-rendered as ~100 DPI JPEGs",
-              "Scans and photo-heavy documents",
-              "No"
+              "Pictures scaled to about 150 DPI",
+              "Most files, scans and photo-heavy documents",
+              "Yes"
             ],
             [
-              "Extreme / KB targets",
-              "Pages re-rendered at ~72 DPI or lower",
+              "Extreme",
+              "Pictures scaled to about 100 DPI",
+              "The smallest file when pictures matter less",
+              "Yes"
+            ],
+            [
+              "KB targets",
+              "Pictures scaled step by step, pages turned into pictures only as a last resort",
               "Strict upload limits (e.g. 100KB–500KB portals)",
-              "No"
+              "Usually. The tool says so when it isn't"
             ]
           ]
         },
@@ -668,7 +674,7 @@
           "type": "step",
           "number": 2,
           "title": "Choose a Preset",
-          "text": "Pick 'Lossless / High Quality' for text documents you want to keep searchable, 'Recommended' for scans, or 'Extreme' for strict upload limits."
+          "text": "Pick 'Recommended' for most files, 'Lossless / High Quality' when pictures must keep every pixel, or 'Extreme' for the smallest file."
         },
         {
           "type": "step",
@@ -689,11 +695,11 @@
             },
             {
               "question": "When should I choose Lossless over Recommended?",
-              "answer": "If your PDF was exported from Word, Google Docs, or LaTeX and is mostly text, choose 'Lossless / High Quality'. It keeps text selectable and sharp. Recommended turns each page into an image, which suits scans better than text documents."
+              "answer": "When the pictures must stay exactly as they are, for example photos for print. Recommended also keeps text, links and form fields, but it makes large pictures smaller."
             },
             {
               "question": "Can I target a specific limit like 100KB or 200KB?",
-              "answer": "Yes. Use the size-targeted pages such as [compress PDF under 100KB](/compress-pdf-under-100kb) or [under 200KB](/compress-pdf-under-200kb). They size each page to the budget and run a second, tighter pass if needed. Very long documents may still not fit a small target — splitting them helps."
+              "answer": "Yes. Use the size-targeted pages such as [compress PDF under 100KB](/compress-pdf-under-100kb) or [under 200KB](/compress-pdf-under-200kb). They lower the picture quality step by step and stop at the best result that fits. Very long documents may still not fit a small target — splitting them helps."
             },
             {
               "question": "Are my PDFs uploaded to a server during compression?",
@@ -721,7 +727,7 @@
         "Passports"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "compress",
@@ -758,17 +764,17 @@
         },
         {
           "type": "paragraph",
-          "text": "When you use [compress PDF under 200KB](/compress-pdf-under-200kb) or [compress PDF under 100KB](/compress-pdf-under-100kb), the compressor divides the target budget by the number of pages, picks a rendering scale and JPEG quality for that per-page budget, and, if the first pass is still too big, runs one tighter pass:"
+          "text": "When you use [compress PDF under 200KB](/compress-pdf-under-200kb) or [compress PDF under 100KB](/compress-pdf-under-100kb), the compressor first packs the file without touching its pictures. If that isn't enough, it tries picture settings from 200 DPI down to 50 DPI and keeps the best-looking result that fits. Only when none fits does it turn the pages into pictures, and it tells you so:"
         },
         {
           "type": "code",
-          "title": "Size-Target Logic (simplified from src/lib/pdf/pdf-utils.ts)",
+          "title": "Size-Target Logic (simplified from src/lib/pdf/compress-pdf.ts)",
           "language": "ts",
-          "code": "const targetBytesPerPage = (targetKb * 1024) / Math.max(1, numPages);\n// Pass 1: choose scale & JPEG quality from the per-page budget\nlet rasterCompressedBytes = await renderCompressedPass(scale, quality);\n\n// Pass 2: if still over the target, tighten based on the overshoot\nif (targetKb && rasterCompressedBytes.length > targetKb * 1024) {\n  const ratio = (targetKb * 1024) / rasterCompressedBytes.length;\n  const tighterScale = Math.max(0.55, scale * Math.sqrt(ratio) * 0.92);\n  const tighterQuality = Math.max(0.28, quality * ratio * 0.9);\n  rasterCompressedBytes = await renderCompressedPass(tighterScale, tighterQuality);\n}"
+          "code": "let best = await pack(doc);               // no loss at all\nif (best.length <= limit) return best;\n\nfor (const settings of TARGET_LADDER) {   // 200 DPI ... 50 DPI\n  best = await shrinkPictures(doc, settings);\n  if (best.length <= limit) return best;  // the first that fits looks best\n}\nreturn flattenToTarget(doc, limit);       // last resort: pages become pictures"
         },
         {
           "type": "paragraph",
-          "text": "The scale and quality have lower bounds so pages don't become unreadable, which means a long document may still end up above the target. When that happens, split it into parts."
+          "text": "The settings have a lower limit so pages don't become unreadable, which means a long document may still end up above the target. When that happens, split it into parts."
         },
         {
           "type": "heading2",
@@ -810,7 +816,7 @@
             },
             {
               "question": "Why is my phone photo of a document so large?",
-              "answer": "Phone cameras capture 12MP or more in full color. Scanning the page with the [document scanner](/tools/scan) and its 'B&W Clean' filter usually produces a cleaner image that compresses much smaller. If you start from a JPG, [JPG to PDF under 200KB](/jpg-to-pdf-under-200kb) handles conversion and size in one step."
+              "answer": "Phone cameras capture 12MP or more in full color. Scanning the page with the [document scanner](/tools/scan) and its 'Clean B&W' filter usually produces a cleaner image that compresses much smaller. If you start from a JPG, [JPG to PDF under 200KB](/jpg-to-pdf-under-200kb) handles conversion and size in one step."
             },
             {
               "question": "Is there a daily limit on how many files I can compress?",
@@ -839,7 +845,7 @@
         "PDF Spec"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "compress",
@@ -893,7 +899,7 @@
           "type": "step",
           "number": 1,
           "title": "Reduce the Download Size",
-          "text": "Run the file through [Compress PDF](/tools/compress-pdf). 'Lossless / High Quality' re-packs object streams and keeps text selectable; 'Recommended' shrinks scan-heavy files much more by converting pages to images."
+          "text": "Run the file through [Compress PDF](/tools/compress-pdf). 'Lossless / High Quality' re-packs the file without touching pictures; 'Recommended' shrinks scan-heavy files much more by making their pictures smaller. Text stays selectable with both."
         },
         {
           "type": "step",
@@ -924,7 +930,7 @@
             },
             {
               "question": "Will compressing change how my PDF prints?",
-              "answer": "'Lossless / High Quality' keeps text and vectors unchanged, so print quality is unaffected. 'Recommended' and 'Extreme' turn pages into lower-resolution images, which is fine on screen but can look soft when printed."
+              "answer": "'Lossless / High Quality' leaves everything unchanged, so print quality is unaffected. 'Recommended' and 'Extreme' keep text and lines sharp but scale pictures down to about 150 or 100 DPI, which is fine on screen and can look softer in print."
             },
             {
               "question": "Is there a file size limit?",
@@ -953,14 +959,14 @@
         "Performance"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
-        "toolId": "compress",
-        "title": "Flatten Heavy CAD Drawings for Field Viewing",
-        "description": "Re-render dense vector sheets as images so they pan and zoom faster on tablets — or keep vectors with the lossless preset.",
-        "buttonText": "Optimize CAD PDF",
-        "href": "/tools/compress-pdf",
+        "toolId": "pdfToImages",
+        "title": "Turn Heavy CAD Sheets into Pictures",
+        "description": "Save dense vector sheets as pictures at 150 or 300 DPI so they pan and zoom faster on tablets.",
+        "buttonText": "Open PDF to Images",
+        "href": "/tools/pdf-to-images",
         "highlightText": "Runs in your browser"
       },
       "blocks": [
@@ -987,7 +993,7 @@
           "type": "callout",
           "variant": "tip",
           "title": "Why Flattening Helps on Tablets",
-          "text": "Re-rendering a dense vector sheet as a single page image (the 'Recommended' preset) means the viewer draws one bitmap instead of re-processing every path, which typically makes panning and zooming much smoother. The trade-off is that you lose vector precision and selectable text."
+          "text": "When a dense vector sheet is saved as one picture, the viewer draws one bitmap instead of re-processing every path, which typically makes panning and zooming much smoother. The trade-off is that you lose vector precision and selectable text."
         },
         {
           "type": "heading2",
@@ -998,39 +1004,39 @@
           "type": "list",
           "ordered": false,
           "items": [
-            "For field review on tablets (use 'Recommended'): Flattens each sheet into an image that scrolls easily. Check that small dimensions are still readable at about 100 DPI.",
-            "For vector submittals (use 'Lossless / High Quality'): Clears metadata and re-packs the file while keeping every vector line for measurement on desktop.",
+            "For field review on tablets (use [PDF to Images](/tools/pdf-to-images)): Saves each sheet as a picture that scrolls easily. Pick 300 DPI and check that small dimensions are still readable. [Images to PDF](/tools/images-to-pdf) puts the pictures back into one PDF.",
+            "For vector submittals (use [Compress PDF](/tools/compress-pdf)): Packs the file and makes embedded photos smaller while keeping every vector line for measurement on desktop.",
             "For sending only a few sheets (use [Split PDF](/tools/split-pdf)): Extract the 5 relevant sheets instead of emailing the full 120-sheet set."
           ]
         },
         {
           "type": "step",
           "number": 1,
-          "title": "Load Your Drawing Set into the Compressor",
-          "text": "Drop your architectural or engineering PDF into [Compress PDF](/tools/compress-pdf)."
+          "title": "Load Your Drawing Set",
+          "text": "Drop your architectural or engineering PDF into [PDF to Images](/tools/pdf-to-images) and choose PNG for sharp lines."
         },
         {
           "type": "step",
           "number": 2,
-          "title": "Pick 'Recommended' for Speed or 'Lossless' for Vectors",
-          "text": "'Recommended' flattens heavy sheets into images; 'Lossless / High Quality' keeps the vector paths."
+          "title": "Put the Sheets Back into One PDF",
+          "text": "Unzip the pictures, drop them into [Images to PDF](/tools/images-to-pdf) and pick 'Fit Image Size'. Skip this step if the field team can work with picture files."
         },
         {
           "type": "step",
           "number": 3,
           "title": "Check & Distribute",
-          "text": "Open the result on the target device, zoom into fine details, and share it with the field team."
+          "text": "Open the result on the target device and zoom into fine details. Keep the original PDF for printing to scale, because the picture version uses smaller pages."
         },
         {
           "type": "toolCta",
-          "toolId": "compress"
+          "toolId": "pdfToImages"
         },
         {
           "type": "faq",
           "items": [
             {
-              "question": "Does iKnowAPDF keep large sheet sizes like Arch D (24x36) and Arch E (36x48)?",
-              "answer": "Yes. The compressor reads each page's width and height in PDF points and creates the output page at the same size."
+              "question": "Does Compress PDF keep large sheet sizes like Arch D (24x36) and Arch E (36x48)?",
+              "answer": "Yes. Compress PDF never changes the page size. A PDF made from pictures with Images to PDF uses smaller pages, so print from the original."
             },
             {
               "question": "Why did AutoCAD create so many comments in my PDF?",
@@ -1067,15 +1073,15 @@
         "Sign PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sign",
         "title": "Sign a PDF in Your Browser",
-        "description": "Draw, type, or upload your signature and optionally append a page listing SHA-256 hashes of the document — processed on your device.",
+        "description": "Draw, type, or upload your signature and optionally add a signing record page with the SHA-256 fingerprint of your file. Processed on your device.",
         "buttonText": "Open PDF Signer",
         "href": "/tools/sign-pdf",
-        "highlightText": "Optional SHA-256 summary page"
+        "highlightText": "Optional signing record page"
       },
       "blocks": [
         {
@@ -1113,19 +1119,19 @@
         },
         {
           "type": "paragraph",
-          "text": "In iKnowAPDF's [Sign PDF](/tools/sign-pdf) tool you can place drawn, typed, or uploaded signatures and date stamps, and tick **'Append Tamper-Evident SHA-256 Audit Certificate Page'**. When enabled, your browser's built-in Web Crypto API computes a SHA-256 hash of the original PDF and of the signed content, and the tool adds a summary page listing both:"
+          "text": "In iKnowAPDF's [Sign PDF](/tools/sign-pdf) tool you can place drawn, typed, or uploaded signatures and dates, and tick **'Add a signing record page'**. Your browser's built-in Web Crypto API then computes the SHA-256 hash of the original PDF and writes it on a last page. After saving, the tool also shows the hash of the finished file on screen. The calculation is short:"
         },
         {
           "type": "code",
           "title": "Computing a SHA-256 Hash with the Web Crypto API",
           "language": "ts",
-          "code": "// Runs in your browser tab (see src/lib/pdf/pdf-utils.ts):\nconst hashBuffer = await window.crypto.subtle.digest(\"SHA-256\", pdfBytes);\nconst sha256Hex = Array.from(new Uint8Array(hashBuffer))\n  .map((b) => b.toString(16).padStart(2, \"0\"))\n  .join(\"\");"
+          "code": "// Runs in your browser tab (see src/lib/pdf/sign-pdf.ts):\nconst hashBuffer = await window.crypto.subtle.digest(\"SHA-256\", pdfBytes);\nconst sha256Hex = Array.from(new Uint8Array(hashBuffer))\n  .map((b) => b.toString(16).padStart(2, \"0\"))\n  .join(\"\");"
         },
         {
           "type": "callout",
           "variant": "warning",
           "title": "A Hash Page Is Not a Certificate-Based Digital Signature",
-          "text": "The summary page records fingerprints of the file at signing time. It is not a cryptographic PDF signature: PDF readers won't flag later edits automatically, and it doesn't identify the signer with a certificate. Keep your own copies of the original and signed files so the hashes can be checked later, and use a certificate-based signing service when a document requires one."
+          "text": "The record page holds the fingerprint of the file as it was before signing. It is not a cryptographic PDF signature: PDF readers won't flag later edits automatically, and it doesn't identify the signer with a certificate. Keep your own copies of the original and signed files so the hashes can be checked later, and use a certificate-based signing service when a document requires one."
         },
         {
           "type": "step",
@@ -1136,14 +1142,14 @@
         {
           "type": "step",
           "number": 2,
-          "title": "Add a Date & (Optionally) the SHA-256 Page",
-          "text": "Add today's date stamp and, if you want an integrity record, tick 'Append Tamper-Evident SHA-256 Audit Certificate Page'."
+          "title": "Add a Date & (Optionally) the Record Page",
+          "text": "Add today's date and, if you want an integrity record, tick 'Add a signing record page'. Note the fingerprint of the signed file that appears after saving."
         },
         {
           "type": "step",
           "number": 3,
           "title": "Download and Keep Copies",
-          "text": "Download the signed PDF and store it together with the original so the listed hashes can be verified if questions come up later."
+          "text": "Download the signed PDF and store it together with the original so the hash can be checked if questions come up later."
         },
         {
           "type": "toolCta",
@@ -1162,7 +1168,7 @@
             },
             {
               "question": "Can I save my signature for next time?",
-              "answer": "Yes. Saving a signature stores the image in your browser's localStorage on that device, so you can reuse it. Clear your browser data to remove it."
+              "answer": "Yes. Your signature is kept in your browser on that device, so you can reuse it. You can delete it again in the tool."
             },
             {
               "question": "Can I add a CONFIDENTIAL or APPROVED stamp while signing?",
@@ -1191,7 +1197,7 @@
         "Sanitize PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sanitize",
@@ -1210,7 +1216,7 @@
           "type": "callout",
           "variant": "info",
           "title": "What iKnowAPDF Does and Doesn't Do",
-          "text": "iKnowAPDF does not currently add or remove PDF passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
+          "text": "iKnowAPDF can remove a password you know with [Unlock PDF](/tools/unlock-pdf), but it does not add passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
         },
         {
           "type": "heading2",
@@ -1326,11 +1332,11 @@
             },
             {
               "question": "Does sanitizing reduce image or font quality?",
-              "answer": "No. Pages, fonts and images are copied without re-compression. Only document-level metadata and old revisions are dropped (bookmarks are not carried over)."
+              "answer": "No. Pages, fonts, images, links and bookmarks stay as they are. Only metadata and old revisions are dropped."
             },
             {
               "question": "Can iKnowAPDF recover a forgotten PDF password?",
-              "answer": "No. iKnowAPDF doesn't crack or remove passwords. Store passwords in a password manager."
+              "answer": "No. [Unlock PDF](/tools/unlock-pdf) removes a password you know, but it doesn't crack unknown ones. Store passwords in a password manager."
             }
           ]
         }
@@ -1354,7 +1360,7 @@
         "Financial Security"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "merge",
@@ -1392,8 +1398,8 @@
         {
           "type": "callout",
           "variant": "warning",
-          "title": "iKnowAPDF Does Not Decrypt PDFs",
-          "text": "Our tools don't remove passwords or decrypt files. Because the page content of a restricted PDF is encrypted, running it through tools like Merge or Sanitize may fail or produce blank pages. Use one of the options below instead."
+          "title": "What Unlock PDF Can Do",
+          "text": "If a statement opens without a password but blocks printing or copying, [Unlock PDF](/tools/unlock-pdf) can save a copy without those limits, on your own device. If the file asks for a password to open, you need that password. Check your bank's terms first. The options below work without any tool."
         },
         {
           "type": "heading2",
@@ -1437,7 +1443,7 @@
             },
             {
               "question": "Can iKnowAPDF open a PDF if I don't know the password?",
-              "answer": "No. iKnowAPDF doesn't crack passwords or decrypt files."
+              "answer": "No. iKnowAPDF doesn't crack passwords. If you know the password, [Unlock PDF](/tools/unlock-pdf) makes a copy that opens without it."
             },
             {
               "question": "Will printing to PDF change transaction amounts or dates?",
@@ -1470,12 +1476,12 @@
         "Sign PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sign",
-        "title": "Sign a Contract with a SHA-256 Summary Page",
-        "description": "Add your signature and date, and optionally append a page listing SHA-256 hashes of the document — in your browser.",
+        "title": "Sign a Contract with a Signing Record Page",
+        "description": "Add your signature and date, and optionally add a last page with the SHA-256 fingerprint of the original file. Runs in your browser.",
         "buttonText": "Open PDF Signer",
         "href": "/tools/sign-pdf",
         "highlightText": "No account needed"
@@ -1518,21 +1524,21 @@
         {
           "type": "heading3",
           "id": "audit-certificate-spec",
-          "text": "What the iKnowAPDF Summary Page Contains"
+          "text": "What the iKnowAPDF Record Page Contains"
         },
         {
           "type": "paragraph",
-          "text": "In [Sign PDF](/tools/sign-pdf), the optional SHA-256 page records the file name, page count, number of signatures placed, the signing time (UTC), and two SHA-256 hashes computed in your browser: one of the original file and one of the signed content before the summary page was added. For example:"
+          "text": "In [Sign PDF](/tools/sign-pdf), the optional record page lists the file name, page count, signing time (UTC), how many signatures and stamps were placed and on which pages, and the SHA-256 hash of the original file. The hash of the signed file can't be printed inside that same file, so the tool shows it on screen after saving. An example:"
         },
         {
           "type": "code",
-          "title": "Example SHA-256 Summary Page",
+          "title": "Example Signing Record Page",
           "language": "text",
-          "code": "=== CERTIFICATE OF COMPLETION & CRYPTOGRAPHIC AUDIT TRAIL ===\nDocument File Name: Master_Services_Agreement_2026.pdf\nOriginal Page Count: 8 Page(s)\nSignatures / Stamps Placed: 2 Item(s)\n\nSHA-256 DIGESTS:\nPre-Signing Source PDF SHA-256:\n  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nPost-Signing Payload SHA-256:\n  8f434346648f6b96df89dda901c5176b10e6d059612d559c41438b2929e741cf"
+          "code": "Signing record\n\nFile                    Master_Services_Agreement_2026.pdf\nPages                   8\nSigned on               2026-12-23 14:05:12 UTC\nSignatures and stamps   2 (page 8)\nType of signature       Electronic signature placed as a picture,\n                        without a certificate\n\nSHA-256 fingerprint of the original file\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
           "type": "paragraph",
-          "text": "These hashes let you show which original file was signed, as long as you keep that original. They do not identify who signed, and they are not a certificate-based PDF signature, so PDF readers will not warn about later edits."
+          "text": "The hash lets you show which original file was signed, as long as you keep that original. It does not identify who signed, and it is not a certificate-based PDF signature, so PDF readers will not warn about later edits."
         },
         {
           "type": "step",
@@ -1543,8 +1549,8 @@
         {
           "type": "step",
           "number": 2,
-          "title": "Sign and Add the Summary Page",
-          "text": "Open the agreement in [Sign PDF](/tools/sign-pdf), place your signature and date, and tick 'Append Tamper-Evident SHA-256 Audit Certificate Page'."
+          "title": "Sign and Add the Record Page",
+          "text": "Open the agreement in [Sign PDF](/tools/sign-pdf), place your signature and date, and tick 'Add a signing record page'. Write down the fingerprint of the signed file shown after saving, for example in the email you send it with."
         },
         {
           "type": "step",
@@ -1568,12 +1574,12 @@
               "answer": "Wherever you save them. iKnowAPDF doesn't store your documents; the file is processed in your browser and downloaded to your device, so keeping backups is up to you."
             },
             {
-              "question": "Does the SHA-256 summary page cost extra?",
+              "question": "Does the signing record page cost extra?",
               "answer": "No. It is free and computed in your browser with the Web Crypto API."
             },
             {
               "question": "Can someone alter the signed PDF after downloading it?",
-              "answer": "Anyone can edit a PDF file. What the hashes give you is a way to check: if you still have your copies, any alteration of the original or signed content produces a different hash. A certificate-based digital signature is needed if you want PDF readers to detect changes automatically."
+              "answer": "Anyone can edit a PDF file. The fingerprints give you a way to check: a changed file has a different SHA-256 than the one you noted. A certificate-based digital signature is needed if you want PDF readers to detect changes automatically."
             }
           ]
         }
@@ -1597,7 +1603,7 @@
         "Legal Compliance"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sanitize",
@@ -1655,8 +1661,8 @@
         {
           "type": "callout",
           "variant": "warning",
-          "title": "About the 'PDF/A' Option in iKnowAPDF's Converter",
-          "text": "The converter's archival option currently flattens form fields and re-saves the file; it does not embed fonts or color profiles or write PDF/A identification metadata, so its output should not be treated as validated PDF/A. Use a dedicated tool for real PDF/A output."
+          "title": "The 'Flattened PDF' Option Is Not PDF/A",
+          "text": "The 'Flattened PDF' option in iKnowAPDF's converter makes filled form fields part of the page. It does not embed fonts or color profiles or write PDF/A identification metadata, so its output is not PDF/A. Use a dedicated tool for real PDF/A output."
         },
         {
           "type": "heading2",
@@ -1726,7 +1732,7 @@
         "Searchable PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "scan",
@@ -1796,7 +1802,7 @@
           "type": "step",
           "number": 1,
           "title": "Capture a Clean, Flat Scan",
-          "text": "Use the [document scanner](/tools/scan) to crop and straighten the page and apply the 'B&W Clean' filter. High contrast and straight lines matter more to OCR than raw resolution."
+          "text": "Use the [document scanner](/tools/scan) to crop and straighten the page and apply the 'Clean B&W' filter. High contrast and straight lines matter more to OCR than raw resolution."
         },
         {
           "type": "step",
@@ -1807,8 +1813,8 @@
         {
           "type": "step",
           "number": 3,
-          "title": "Extract or Compress the Result",
-          "text": "Once the PDF has a text layer, [PDF to Text](/pdf-to-text) or [PDF to Word](/pdf-to-word) can pull the text out, and [Compress PDF](/tools/compress-pdf) with 'Lossless / High Quality' shrinks it while keeping the text layer."
+          "title": "Convert or Compress the Scan",
+          "text": "[PDF to Word](/pdf-to-word) reads scanned pages with OCR by itself and gives you an editable document, and [PDF to Text](/pdf-to-text) does the same for plain text. [Compress PDF](/tools/compress-pdf) makes the scan itself smaller and keeps an existing text layer."
         },
         {
           "type": "toolCta",
@@ -1823,7 +1829,7 @@
             },
             {
               "question": "Why can't I select text in my scanned PDF?",
-              "answer": "Because the page is just an image. It needs OCR to add a text layer. Our 'Recommended' and 'Extreme' compression presets also turn pages into images, so use 'Lossless / High Quality' if you need to keep an existing text layer."
+              "answer": "Because the page is just an image. It needs OCR to add a text layer. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
             },
             {
               "question": "Which languages can OCR handle?",
@@ -1831,7 +1837,7 @@
             },
             {
               "question": "Can I get the recognized text into Word?",
-              "answer": "Yes. Once the PDF has a text layer, convert it with [PDF to Word](/pdf-to-word) or extract plain text with [PDF to Text](/pdf-to-text)."
+              "answer": "Yes. [PDF to Word](/pdf-to-word) reads scanned pages with OCR and builds the Word file directly. Check names and numbers afterwards, because OCR can misread them."
             }
           ]
         }
@@ -1855,7 +1861,7 @@
         "Combine PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "merge",
@@ -1899,7 +1905,7 @@
           "type": "callout",
           "variant": "info",
           "title": "What iKnowAPDF's Merger Keeps",
-          "text": "iKnowAPDF's [Merge PDF](/tools/merge-pdf) copies every page — text, images and page content — in the file order you choose. It does not currently rebuild bookmarks, and fillable fields may not stay interactive after merging. The steps below avoid both problems."
+          "text": "iKnowAPDF's [Merge PDF](/tools/merge-pdf) copies every page in the file order you choose and keeps bookmarks, internal links and fillable form fields. The bookmarks of each document are grouped under its file name. The steps below help you get a clean result."
         },
         {
           "type": "heading2",
@@ -1910,7 +1916,7 @@
           "type": "step",
           "number": 1,
           "title": "Flatten Filled Forms First",
-          "text": "If a document contains filled-in form fields, flatten it with the [PDF Sanitizer](/tools/sanitize-pdf) so the entered values become part of the page and survive the merge."
+          "text": "If the values in a filled-in form should no longer change, flatten it with the [PDF Sanitizer](/tools/sanitize-pdf) so they become part of the page."
         },
         {
           "type": "step",
@@ -1921,8 +1927,8 @@
         {
           "type": "step",
           "number": 3,
-          "title": "Add Bookmarks Afterwards if You Need Them",
-          "text": "If navigation matters (for court bundles or long reports), add bookmarks to the merged file in a desktop editor, or include a table-of-contents page."
+          "title": "Check the Bookmarks",
+          "text": "If navigation matters (for court bundles or long reports), give each file a clear name before you merge: that name becomes its entry in the bookmark panel. Open the merged file and click through the entries once."
         },
         {
           "type": "toolCta",
@@ -1941,7 +1947,7 @@
             },
             {
               "question": "Can I reorder pages from different documents?",
-              "answer": "The merger orders whole files. To interleave individual pages, split the files into the pieces you need with [Split PDF](/tools/split-pdf) first, then merge the pieces in order."
+              "answer": "Yes. Merge the files first, then drag the pages into the order you want in [Organize PDF](/tools/organize-pdf)."
             },
             {
               "question": "Is there a limit on how many PDFs I can merge?",
@@ -1970,7 +1976,7 @@
         "Sanitize PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-11-04",
+      "updatedAt": "2026-12-23",
       "authorId": "yassine-k",
       "toolCta": {
         "toolId": "sanitize",

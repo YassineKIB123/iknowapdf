@@ -138,7 +138,7 @@ export default function AboutPage() {
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
-                <span><strong>Know the trade-offs:</strong> Some operations change how a file is stored — for example, the Recommended and Extreme compression presets turn pages into images, and merging does not carry over bookmarks. The tools and guides explain these limits.</span>
+                <span><strong>Know the trade-offs:</strong> Some operations change how a file is stored — for example, compression makes pictures smaller, and very small size targets can turn pages into pictures. The tools and guides explain these limits.</span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />

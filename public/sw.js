@@ -12,7 +12,7 @@
  *
  * Bump CACHE_VERSION whenever the caching strategy changes; old caches are purged on activate.
  */
-const CACHE_VERSION = "iknowapdf-v3";
+const CACHE_VERSION = "iknowapdf-v4";
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 

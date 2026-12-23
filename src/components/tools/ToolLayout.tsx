@@ -41,7 +41,7 @@ import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
 import { useLanguage } from "@/context/LanguageContext";
 import { Translations } from "@/lib/i18n/translations";
 import { getArticlesForTool } from "@/lib/blog/articles-lite";
-import { getLanguageHref, POPULAR_BY_TOOL_PATH, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
+import { getLanguageHref, toolHref, POPULAR_BY_TOOL_PATH, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
 
 const EmbeddedToolContext = createContext<boolean>(false);
 
@@ -185,6 +185,7 @@ export function ToolLayout({
   const isEmbedded = useContext(EmbeddedToolContext);
   const pathname = usePathname() || "";
   const { language, t, isRTL, theme, toggleTheme } = useLanguage();
+  const toolUrl = (path: string) => toolHref(path, language.toLowerCase() as AnyLocale);
   const popularUses = POPULAR_BY_TOOL_PATH[pathname.replace(/\/+$/, "")] ?? [];
 
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
@@ -369,38 +370,41 @@ export function ToolLayout({
               </div>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-4 xl:gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <Link
-                href="/tools/edit-pdf"
-                className="hover:text-rose-600 transition-colors"
-              >
-                {t.tools.editTitle}
-              </Link>
-              <Link href="/tools/compress-pdf" className="hover:text-rose-600 transition-colors">
-                {t.tools.compressTitle}
-              </Link>
-              <Link href="/tools/sign-pdf" className="hover:text-rose-600 transition-colors">
-                {t.tools.signTitle}
-              </Link>
-              <Link href="/tools/scan" className="hover:text-rose-600 transition-colors">
-                {t.tools.scanTitle}
-              </Link>
-              <a
-                href="https://github.com/YassineKIB123/iknowapdf"
-                target="_blank"
-                rel="noopener"
-                className="hover:text-rose-600 transition-colors font-semibold"
-              >
-                GitHub
-              </a>
-              <Link
-                href="/blog"
-                className="hover:text-rose-600 transition-colors font-semibold"
-              >
-                {t.site.guides}
-              </Link>
+            <nav className="ms-auto hidden md:flex lg:ms-0 min-w-0 items-center gap-4 xl:gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {/* One line high: links that don't fit wrap out of sight. All of them are in the menu or the footer. */}
+              <div className="hidden h-5 min-w-0 flex-wrap gap-x-4 gap-y-4 overflow-hidden leading-5 *:whitespace-nowrap lg:flex xl:gap-x-5">
+                <Link
+                  href={toolUrl("/tools/edit-pdf")}
+                  className="hover:text-rose-600 transition-colors"
+                >
+                  {t.tools.editTitle}
+                </Link>
+                <Link href={toolUrl("/tools/compress-pdf")} className="hover:text-rose-600 transition-colors">
+                  {t.tools.compressTitle}
+                </Link>
+                <Link href={toolUrl("/tools/sign-pdf")} className="hover:text-rose-600 transition-colors">
+                  {t.tools.signTitle}
+                </Link>
+                <Link href={toolUrl("/tools/scan")} className="hover:text-rose-600 transition-colors">
+                  {t.tools.scanTitle}
+                </Link>
+                <a
+                  href="https://github.com/YassineKIB123/iknowapdf"
+                  target="_blank"
+                  rel="noopener"
+                  className="hover:text-rose-600 transition-colors font-semibold"
+                >
+                  GitHub
+                </a>
+                <Link
+                  href="/blog"
+                  className="hover:text-rose-600 transition-colors font-semibold"
+                >
+                  {t.site.guides}
+                </Link>
+              </div>
 
-              <div className="relative" ref={megaMenuRef}>
+              <div className="relative shrink-0" ref={megaMenuRef}>
                 <button
                   type="button"
                   onClick={() => setIsMegaMenuOpen(!isMegaMenuOpen)}
@@ -411,7 +415,7 @@ export function ToolLayout({
                   }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-rose-600" />
-                  <span>{t.filters.all}</span>
+                  <span className="whitespace-nowrap">{t.filters.all}</span>
                   <ChevronDown
                     className={`h-3 w-3 text-slate-400 transition-transform duration-200 ${
                       isMegaMenuOpen ? "rotate-180 text-rose-600" : ""
@@ -428,7 +432,7 @@ export function ToolLayout({
                         </p>
                         <div className="space-y-1">
                           <Link
-                            href="/tools/compress-pdf"
+                            href={toolUrl("/tools/compress-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -436,7 +440,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.compressTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/merge-pdf"
+                            href={toolUrl("/tools/merge-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -444,7 +448,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.mergeTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/split-pdf"
+                            href={toolUrl("/tools/split-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -452,7 +456,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.splitTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/rotate-pdf"
+                            href={toolUrl("/tools/rotate-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -468,7 +472,7 @@ export function ToolLayout({
                         </p>
                         <div className="space-y-1">
                           <Link
-                            href="/tools/convert"
+                            href={toolUrl("/tools/convert")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -476,7 +480,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.convertTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/images-to-pdf"
+                            href={toolUrl("/tools/images-to-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -484,7 +488,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.imagesToPdfTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/pdf-to-images"
+                            href={toolUrl("/tools/pdf-to-images")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -492,7 +496,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.pdfToImagesTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/compress-image"
+                            href={toolUrl("/tools/compress-image")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -500,7 +504,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.site.compressImage}</span>
                           </Link>
                           <Link
-                            href="/tools/heic-to-jpg"
+                            href={toolUrl("/tools/heic-to-jpg")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -524,7 +528,7 @@ export function ToolLayout({
                         </p>
                         <div className="space-y-1">
                           <Link
-                            href="/tools/edit-pdf"
+                            href={toolUrl("/tools/edit-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -532,7 +536,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.editTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/scan"
+                            href={toolUrl("/tools/scan")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -540,7 +544,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.scanTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/sign-pdf"
+                            href={toolUrl("/tools/sign-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -548,7 +552,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.signTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/watermark-pdf"
+                            href={toolUrl("/tools/watermark-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -556,7 +560,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.watermarkTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/sanitize-pdf"
+                            href={toolUrl("/tools/sanitize-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -564,7 +568,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.tools.sanitizeTitle}</span>
                           </Link>
                           <Link
-                            href="/tools/unlock-pdf"
+                            href={toolUrl("/tools/unlock-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -572,7 +576,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.site.unlockPdf}</span>
                           </Link>
                           <Link
-                            href="/tools/image-to-text"
+                            href={toolUrl("/tools/image-to-text")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -580,7 +584,7 @@ export function ToolLayout({
                             <span className="font-semibold text-xs">{t.site.imageToText}</span>
                           </Link>
                           <Link
-                            href="/tools/organize-pdf"
+                            href={toolUrl("/tools/organize-pdf")}
                             onClick={() => setIsMegaMenuOpen(false)}
                             className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                           >
@@ -607,10 +611,12 @@ export function ToolLayout({
               <button
                 type="button"
                 onClick={handleInstallClick}
+                title={t.nav.installApp}
+                aria-label={t.nav.installApp}
                 className="hidden min-[400px]:inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-rose-600 dark:hover:bg-rose-500 px-3 py-1.5 text-xs font-bold transition-all shadow-xs"
               >
                 <Laptop className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t.nav.installApp}</span>
+                <span className="hidden xl:inline">{t.nav.installApp}</span>
               </button>
 
               <button
@@ -946,12 +952,12 @@ export function ToolLayout({
                 {t.footer.organize}
               </p>
               <ul className="space-y-2">
-                <li><Link href="/tools/compress-pdf" className="hover:text-rose-600">{t.tools.compressTitle}</Link></li>
-                <li><Link href="/tools/merge-pdf" className="hover:text-rose-600">{t.tools.mergeTitle}</Link></li>
-                <li><Link href="/tools/split-pdf" className="hover:text-rose-600">{t.tools.splitTitle}</Link></li>
-                <li><Link href="/tools/rotate-pdf" className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
-                <li><Link href="/tools/organize-pdf" className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
-                <li><Link href="/tools/watermark-pdf" className="hover:text-rose-600">{t.tools.watermarkTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/compress-pdf")} className="hover:text-rose-600">{t.tools.compressTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/merge-pdf")} className="hover:text-rose-600">{t.tools.mergeTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/split-pdf")} className="hover:text-rose-600">{t.tools.splitTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/rotate-pdf")} className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/organize-pdf")} className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
+                <li><Link href={toolUrl("/tools/watermark-pdf")} className="hover:text-rose-600">{t.tools.watermarkTitle}</Link></li>
               </ul>
             </div>
 
@@ -960,11 +966,11 @@ export function ToolLayout({
                 {t.footer.convert}
               </p>
               <ul className="space-y-2">
-                <li><Link href="/tools/convert" className="hover:text-rose-600">{t.tools.convertTitle}</Link></li>
-                <li><Link href="/tools/images-to-pdf" className="hover:text-rose-600">{t.tools.imagesToPdfTitle}</Link></li>
-                <li><Link href="/tools/pdf-to-images" className="hover:text-rose-600">{t.tools.pdfToImagesTitle}</Link></li>
-                <li><Link href="/tools/compress-image" className="hover:text-rose-600">{t.site.compressImage}</Link></li>
-                <li><Link href="/tools/heic-to-jpg" className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
+                <li><Link href={toolUrl("/tools/convert")} className="hover:text-rose-600">{t.tools.convertTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/images-to-pdf")} className="hover:text-rose-600">{t.tools.imagesToPdfTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/pdf-to-images")} className="hover:text-rose-600">{t.tools.pdfToImagesTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/compress-image")} className="hover:text-rose-600">{t.site.compressImage}</Link></li>
+                <li><Link href={toolUrl("/tools/heic-to-jpg")} className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
                 <li><Link href="/pdf-tools" className="hover:text-rose-600 font-semibold">{t.site.allTools}</Link></li>
               </ul>
             </div>
@@ -974,12 +980,12 @@ export function ToolLayout({
                 {t.footer.editScan}
               </p>
               <ul className="space-y-2">
-                <li><Link href="/tools/edit-pdf" className="hover:text-rose-600 font-semibold">{t.tools.editTitle}</Link></li>
-                <li><Link href="/tools/scan" className="hover:text-rose-600">{t.tools.scanTitle}</Link></li>
-                <li><Link href="/tools/sign-pdf" className="hover:text-rose-600">{t.tools.signTitle}</Link></li>
-                <li><Link href="/tools/sanitize-pdf" className="hover:text-rose-600">{t.tools.sanitizeTitle}</Link></li>
-                <li><Link href="/tools/unlock-pdf" className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
-                <li><Link href="/tools/image-to-text" className="hover:text-rose-600">{t.site.imageToText}</Link></li>
+                <li><Link href={toolUrl("/tools/edit-pdf")} className="hover:text-rose-600 font-semibold">{t.tools.editTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/scan")} className="hover:text-rose-600">{t.tools.scanTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/sign-pdf")} className="hover:text-rose-600">{t.tools.signTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/sanitize-pdf")} className="hover:text-rose-600">{t.tools.sanitizeTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/unlock-pdf")} className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
+                <li><Link href={toolUrl("/tools/image-to-text")} className="hover:text-rose-600">{t.site.imageToText}</Link></li>
               </ul>
             </div>
           </div>

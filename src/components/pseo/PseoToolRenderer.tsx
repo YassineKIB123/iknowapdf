@@ -40,15 +40,17 @@ const CompressImagePage = dynamic(() => import("@/app/tools/compress-image/page"
 interface PseoToolRendererProps {
   toolType: ToolType;
   targetKb?: number;
+  /** Smallest size a form accepts, in KB (images). */
+  minKb?: number;
 }
 
-export function PseoToolRenderer({ toolType, targetKb }: PseoToolRendererProps) {
+export function PseoToolRenderer({ toolType, targetKb, minKb }: PseoToolRendererProps) {
   const renderTool = () => {
     switch (toolType) {
       case "compress":
         return <CompressPdfPage targetKb={targetKb} />;
       case "compress-image":
-        return <CompressImagePage targetKb={targetKb} />;
+        return <CompressImagePage targetKb={targetKb} minKb={minKb} />;
       case "merge":
         return <MergePdfPage />;
       case "split":

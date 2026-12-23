@@ -319,7 +319,7 @@ export const CORE_TOOLS: {
       ar: "تحويل Excel إلى PDF",
     },
     action: {
-      en: "convert Excel spreadsheets to landscape PDF",
+      en: "convert Excel spreadsheets to PDF",
       fr: "convertir des feuilles de calcul Excel en PDF",
       es: "convertir hojas de cálculo Excel a PDF",
       ru: "конвертировать таблицы Excel в PDF",

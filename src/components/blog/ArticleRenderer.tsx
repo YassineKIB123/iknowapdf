@@ -21,7 +21,7 @@ const TOOL_MAP: Record<string, Partial<ToolCtaConfig>> = {
   sign: {
     toolId: "sign",
     title: "Sign a PDF in Your Browser",
-    description: "Draw, type, or upload a signature, add date stamps, and optionally append a SHA-256 audit summary page.",
+    description: "Draw, type, or upload a signature, add the date, and optionally add a signing record page.",
     buttonText: "Open PDF Signer",
     href: "/tools/sign-pdf",
     highlightText: "No account needed",
@@ -77,7 +77,7 @@ const TOOL_MAP: Record<string, Partial<ToolCtaConfig>> = {
   edit: {
     toolId: "edit",
     title: "Edit PDF Text, Whiteout & Annotate",
-    description: "Change existing text, add text boxes and shapes, or white out areas. Edited pages are flattened on export.",
+    description: "Change existing text, add text boxes and shapes, or white out areas. The rest of the page stays selectable text.",
     buttonText: "Open PDF Editor",
     href: "/tools/edit-pdf",
     highlightText: "No uploads",

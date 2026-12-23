@@ -1,10 +1,13 @@
 import { PDFDict, PDFDocument, PDFName, PDFRef, type PDFField, type PDFPage } from "pdf-lib";
+import { rebuildNavigation } from "./pdf-navigation";
 import { runQpdf } from "./qpdf";
 
 interface PageSource {
-  bytes: ArrayBuffer;
+  bytes: Uint8Array;
   doc: PDFDocument;
   indices: number[];
+  /** File name, used to group bookmarks when several files are merged. */
+  title?: string;
 }
 
 const Subtype = PDFName.of("Subtype");
@@ -70,31 +73,46 @@ function restoreFieldGroups(doc: PDFDocument, sources: PageSource[]) {
   }
 }
 
-export async function selectPdfPages(sources: PageSource[]): Promise<Uint8Array> {
-  if (sources.some(({ doc }) => doc.catalog.getAcroForm()?.dict.has(PDFName.of("XFA")))) {
-    throw new Error("Page selection cannot preserve XFA forms.");
+/** Bookmarks and links are extras: a malformed outline must never stop the pages from being saved. */
+function addNavigation(output: PDFDocument, sources: PageSource[]) {
+  try {
+    rebuildNavigation(output, sources);
+  } catch (err: unknown) {
+    console.warn("Bookmarks could not be carried over:", err);
   }
+}
+
+export async function selectPdfPages(sources: PageSource[]): Promise<Uint8Array> {
   if (sources.every(({ doc }) => !doc.catalog.getAcroForm())) {
     const output = await PDFDocument.create();
     for (const { doc, indices } of sources) {
       const pages = await output.copyPages(doc, indices);
       pages.forEach((page) => output.addPage(page));
     }
-    return output.save({ useObjectStreams: true });
+    addNavigation(output, sources);
+    const saved = await output.save({ useObjectStreams: true });
+    // Copied links drag their old target pages along as hidden leftovers; qpdf drops them.
+    const compact = await runQpdf(["--object-streams=generate", "/in.pdf", "/out.pdf"], saved).catch(() => null);
+    return compact?.output && (compact.code === 0 || compact.code === 3) ? compact.output : saved;
   }
 
   const additionalFiles = new Map<string, Uint8Array>();
   const args = ["/in.pdf", "--pages"];
   sources.forEach(({ bytes, indices }, index) => {
     const input = index === 0 ? "." : `/in-${index}.pdf`;
-    if (index > 0) additionalFiles.set(input, new Uint8Array(bytes));
+    if (index > 0) additionalFiles.set(input, bytes);
     args.push(input, indices.map((page) => page + 1).join(","));
   });
-  const selected = await runQpdf([...args, "--", "/out.pdf"], new Uint8Array(sources[0].bytes), additionalFiles);
+  const selected = await runQpdf([...args, "--", "/out.pdf"], sources[0].bytes, additionalFiles);
   if (!selected.output || (selected.code !== 0 && selected.code !== 3)) throw new Error(formError);
   const output = await PDFDocument.load(selected.output, { updateMetadata: false });
   if (output.getPageCount() !== sources.reduce((count, source) => count + source.indices.length, 0)) throw new Error(formError);
+  // XFA is a second copy of the form that only Acrobat reads. It describes the old page order, and
+  // without it every reader uses the normal fields kept above.
+  output.catalog.getAcroForm()?.dict.delete(PDFName.of("XFA"));
+  output.catalog.delete(PDFName.of("NeedsRendering"));
   restoreFieldGroups(output, sources);
+  addNavigation(output, sources);
   const serialized = await output.save({ useObjectStreams: true, updateFieldAppearances: false });
   const clean = await runQpdf(["/in.pdf", "/out.pdf"], serialized);
   if (!clean.output || (clean.code !== 0 && clean.code !== 3)) throw new Error(formError);

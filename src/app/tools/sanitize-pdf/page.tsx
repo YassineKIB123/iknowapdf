@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import { downloadBlob } from "@/lib/pdf/pdf-utils";
+import { downloadBlob, openPdfForEditing } from "@/lib/pdf/pdf-utils";
 import {
   ShieldAlert,
   FileText,
@@ -49,8 +49,7 @@ export default function SanitizePdfPage() {
     setSuccessMessage(null);
     try {
       const bytes = await selected.arrayBuffer();
-      const { PDFDocument } = await import("pdf-lib");
-      const pdfDoc = await PDFDocument.load(bytes, { updateMetadata: false });
+      const { doc: pdfDoc } = await openPdfForEditing(bytes, selected.name);
       let fieldCount = 0;
       try {
         fieldCount = pdfDoc.getForm().getFields().length;

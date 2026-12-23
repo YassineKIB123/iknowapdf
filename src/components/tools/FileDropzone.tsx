@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { UploadCloud, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -14,6 +15,19 @@ interface FileDropzoneProps {
   skipPdfUnlock?: boolean;
 }
 
+/** The file types in an accept list, the way people write them. */
+function typeNames(accept: string): string {
+  const tokens = accept.split(",").map((token) => token.trim().toLowerCase());
+  const names = tokens.filter((token) => token.startsWith(".")).map((token) => token.slice(1).toUpperCase());
+  return [...new Set([...(tokens.includes("image/*") ? ["JPG", "PNG", "WEBP"] : []), ...names])].join(", ");
+}
+
+/** Up to three file names, so that a folder full of files still gives a short message. */
+function nameList(files: string[]): string {
+  const shown = files.slice(0, 3).map((name) => `"${name}"`).join(", ");
+  return files.length > 3 ? `${shown} (+${files.length - 3})` : shown;
+}
+
 export function FileDropzone({
   accept,
   multiple = false,
@@ -23,8 +37,9 @@ export function FileDropzone({
   skipPdfUnlock = false,
 }: FileDropzoneProps) {
   const { t } = useLanguage();
+  const labels = t.dropzone;
   const [isDragging, setIsDragging] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ text: string; locked?: boolean }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const validateFile = useCallback(
@@ -53,7 +68,8 @@ export function FileDropzone({
 
   const processFiles = useCallback(
     async (rawFiles: FileList | File[]) => {
-      setErrorMessage(null);
+      setErrors([]);
+      const found: { text: string; locked?: boolean }[] = [];
       const fileArray = Array.from(rawFiles);
       if (fileArray.length === 0) return;
 
@@ -69,20 +85,7 @@ export function FileDropzone({
       });
 
       if (invalidFiles.length > 0) {
-        const allowed = Array.from(
-          new Set(
-            accept
-              .split(",")
-              .map((token) => token.trim().toLowerCase())
-              .filter((token) => token.startsWith("."))
-              .map((token) => token.slice(1).toUpperCase())
-          )
-        ).join(", ");
-        setErrorMessage(
-          allowed
-            ? `Some files were skipped. This tool accepts: ${allowed}.`
-            : "Some files were skipped because this tool can't open that file type."
-        );
+        found.push({ text: labels.skipped.replace("{files}", () => nameList(invalidFiles.map((f) => f.name))).replace("{types}", () => typeNames(accept)) });
       }
 
       let readyFiles = multiple ? validFiles : validFiles.slice(0, 1);
@@ -93,26 +96,25 @@ export function FileDropzone({
         const { ensureUnlockedPdf } = await import("@/lib/pdf/pdf-utils");
         const unlocked: File[] = [];
         const locked: string[] = [];
+        const unreadable: string[] = [];
         for (const f of readyFiles) {
           try {
             unlocked.push(await ensureUnlockedPdf(f));
-          } catch {
-            locked.push(f.name);
+          } catch (err: unknown) {
+            (err instanceof Error && err.name === "PdfUnreadableError" ? unreadable : locked).push(f.name);
           }
         }
-        if (locked.length > 0) {
-          setErrorMessage(
-            `"${locked.join('", "')}" is password-protected. Remove the password first with the Unlock PDF tool (/tools/unlock-pdf), then add it again.`
-          );
-        }
+        if (unreadable.length > 0) found.push({ text: labels.damaged.replace("{files}", () => nameList(unreadable)) });
+        if (locked.length > 0) found.push({ text: labels.locked.replace("{files}", () => nameList(locked)), locked: true });
         readyFiles = unlocked;
       }
 
+      setErrors(found);
       if (readyFiles.length > 0) {
         onFilesSelected(readyFiles);
       }
     },
-    [accept, multiple, onFilesSelected, validateFile, skipPdfUnlock]
+    [accept, multiple, onFilesSelected, validateFile, skipPdfUnlock, labels]
   );
 
   // Automatically pick up any file dropped on the Homepage Hero Dropzone!
@@ -218,10 +220,17 @@ export function FileDropzone({
         </div>
       </div>
 
-      {errorMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-          <span>{errorMessage}</span>
+      {errors.length > 0 && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+          <AlertCircle className="mt-px h-4 w-4 shrink-0 text-red-600" />
+          <div className="min-w-0 space-y-1 break-words">
+            {errors.map((error) => (
+              <p key={error.text}>
+                {error.text}{" "}
+                {error.locked && <Link href="/tools/unlock-pdf" className="font-bold underline">{t.site.unlockPdf}</Link>}
+              </p>
+            ))}
+          </div>
         </div>
       )}
     </div>

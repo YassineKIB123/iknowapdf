@@ -109,12 +109,13 @@ export default function ImageToTextPage() {
     setPhase("ready");
   };
 
-  // Paste a screenshot or copied image anywhere on the page.
+  // Paste a screenshot after reading a file. Before that, the drop area on the page takes it.
   const addFilesRef = useRef(addFiles);
   useEffect(() => {
     addFilesRef.current = addFiles;
   });
   useEffect(() => {
+    if (phase !== "done") return;
     const onPaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return;
@@ -134,7 +135,7 @@ export default function ImageToTextPage() {
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, []);
+  }, [phase]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

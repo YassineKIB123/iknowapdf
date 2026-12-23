@@ -40,7 +40,8 @@ import {
 import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
 import { DICTIONARY } from "@/lib/i18n/translations";
 import { useLanguage } from "@/context/LanguageContext";
-import { getLanguageHref, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
+import { CONVERT_ACCEPT, toolOpens } from "@/lib/file-types";
+import { getLanguageHref, toolHref, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
 
 type CategoryFilter = "all" | "popular" | "scan_edit" | "organize" | "convert";
 
@@ -189,9 +190,8 @@ export default function HomeClient() {
     if (arr.length === 0) return;
     setDroppedFiles(arr);
     setActiveCategory("all");
-    if (typeof window !== "undefined") {
-      window.__pdfStudioPendingFiles = arr;
-    }
+    setSearchQuery("");
+    window.__pdfStudioPendingFiles = arr;
     setTimeout(() => {
       toolsSectionRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -202,6 +202,7 @@ export default function HomeClient() {
 
   const t = DICTIONARY[selectedLanguage] || DICTIONARY.EN;
   const isRTL = selectedLanguage === "AR";
+  const toolUrl = (path: string) => toolHref(path, selectedLanguage.toLowerCase() as AnyLocale);
 
   const toolsDirectory = useMemo(
     () => [
@@ -382,6 +383,17 @@ export default function HomeClient() {
         iconColor: "text-sky-600 dark:text-sky-400",
       },
       {
+        id: "compress-image",
+        title: t.site.compressImage,
+        description: t.site.compressImageDesc,
+        href: "/tools/compress-image",
+        formats: [".JPG", ".PNG", ".WEBP"],
+        category: "convert" as const,
+        icon: ImageIcon,
+        iconBg: "bg-emerald-50 border-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-900/50",
+        iconColor: "text-emerald-600 dark:text-emerald-400",
+      },
+      {
         id: "pdf-to-images",
         title: t.tools.pdfToImagesTitle,
         description: t.tools.pdfToImagesDesc,
@@ -396,8 +408,17 @@ export default function HomeClient() {
     [t]
   );
 
+  /** With a file dropped, only the tools that can open it are shown. */
+  const usableTools = useMemo(
+    () => (droppedFiles.length > 0 ? toolsDirectory.filter((tool) => toolOpens(tool.href, droppedFiles)) : toolsDirectory),
+    [droppedFiles, toolsDirectory]
+  );
+  const filesFit = droppedFiles.length > 0 && usableTools.length > 0;
+  const countIn = (category: CategoryFilter) =>
+    (filesFit ? usableTools : toolsDirectory).filter((tool) => category === "all" || (category === "popular" ? tool.popular : tool.category === category)).length;
+
   const filteredTools = useMemo(() => {
-    return toolsDirectory.filter((tool) => {
+    return (usableTools.length > 0 ? usableTools : toolsDirectory).filter((tool) => {
       const matchesSearch =
         tool.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         tool.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -408,7 +429,7 @@ export default function HomeClient() {
       if (activeCategory === "popular") return tool.popular;
       return tool.category === activeCategory;
     });
-  }, [searchQuery, activeCategory, toolsDirectory]);
+  }, [searchQuery, activeCategory, toolsDirectory, usableTools]);
 
   return (
     <div
@@ -432,35 +453,38 @@ export default function HomeClient() {
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-4 xl:gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <Link href="/tools/edit-pdf" className="hover:text-rose-600 transition-colors">
-              {t.nav.edit}
-            </Link>
-            <Link href="/tools/compress-pdf" className="hover:text-rose-600 transition-colors">
-              {t.tools.compressTitle}
-            </Link>
-            <Link href="/tools/sign-pdf" className="hover:text-rose-600 transition-colors">
-              {t.nav.sign}
-            </Link>
-            <Link href="/tools/scan" className="hover:text-rose-600 transition-colors">
-              {t.nav.scan}
-            </Link>
-            <a
-              href="https://github.com/YassineKIB123/iknowapdf"
-              target="_blank"
-              rel="noopener"
-              className="hover:text-rose-600 transition-colors font-semibold"
-            >
-              GitHub
-            </a>
-            <Link
-              href="/blog"
-              className="hover:text-rose-600 transition-colors font-semibold"
-            >
-              {t.site.guides}
-            </Link>
+          <nav className="ms-auto hidden md:flex lg:ms-0 min-w-0 items-center gap-4 xl:gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            {/* One line high: links that don't fit wrap out of sight. All of them are in the menu or the footer. */}
+            <div className="hidden h-5 min-w-0 flex-wrap gap-x-4 gap-y-4 overflow-hidden leading-5 *:whitespace-nowrap lg:flex xl:gap-x-5">
+              <Link href={toolUrl("/tools/edit-pdf")} className="hover:text-rose-600 transition-colors">
+                {t.nav.edit}
+              </Link>
+              <Link href={toolUrl("/tools/compress-pdf")} className="hover:text-rose-600 transition-colors">
+                {t.tools.compressTitle}
+              </Link>
+              <Link href={toolUrl("/tools/sign-pdf")} className="hover:text-rose-600 transition-colors">
+                {t.nav.sign}
+              </Link>
+              <Link href={toolUrl("/tools/scan")} className="hover:text-rose-600 transition-colors">
+                {t.nav.scan}
+              </Link>
+              <a
+                href="https://github.com/YassineKIB123/iknowapdf"
+                target="_blank"
+                rel="noopener"
+                className="hover:text-rose-600 transition-colors font-semibold"
+              >
+                GitHub
+              </a>
+              <Link
+                href="/blog"
+                className="hover:text-rose-600 transition-colors font-semibold"
+              >
+                {t.site.guides}
+              </Link>
+            </div>
 
-            <div className="relative" ref={megaMenuRef}>
+            <div className="relative shrink-0" ref={megaMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsMegaMenuOpen(!isMegaMenuOpen)}
@@ -471,7 +495,7 @@ export default function HomeClient() {
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5 text-rose-600" />
-                <span>{t.filters.all}</span>
+                <span className="whitespace-nowrap">{t.filters.all}</span>
                 <ChevronDown
                   className={`h-3 w-3 text-slate-400 transition-transform duration-200 ${
                     isMegaMenuOpen ? "rotate-180 text-rose-600" : ""
@@ -488,7 +512,7 @@ export default function HomeClient() {
                       </p>
                       <div className="space-y-1">
                         <Link
-                          href="/tools/compress-pdf"
+                          href={toolUrl("/tools/compress-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -496,7 +520,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.compressTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/merge-pdf"
+                          href={toolUrl("/tools/merge-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -504,7 +528,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.mergeTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/split-pdf"
+                          href={toolUrl("/tools/split-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -512,7 +536,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.splitTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/rotate-pdf"
+                          href={toolUrl("/tools/rotate-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -528,7 +552,7 @@ export default function HomeClient() {
                       </p>
                       <div className="space-y-1">
                         <Link
-                          href="/tools/convert"
+                          href={toolUrl("/tools/convert")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -536,7 +560,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.convertTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/images-to-pdf"
+                          href={toolUrl("/tools/images-to-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -544,7 +568,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.imagesToPdfTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/pdf-to-images"
+                          href={toolUrl("/tools/pdf-to-images")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -560,7 +584,7 @@ export default function HomeClient() {
                       </p>
                       <div className="space-y-1">
                         <Link
-                          href="/tools/edit-pdf"
+                          href={toolUrl("/tools/edit-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -568,7 +592,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.nav.edit}</span>
                         </Link>
                         <Link
-                          href="/tools/scan"
+                          href={toolUrl("/tools/scan")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -576,7 +600,7 @@ export default function HomeClient() {
                           <span className="font-semibold text-xs">{t.tools.scanTitle}</span>
                         </Link>
                         <Link
-                          href="/tools/sign-pdf"
+                          href={toolUrl("/tools/sign-pdf")}
                           onClick={() => setIsMegaMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -596,10 +620,12 @@ export default function HomeClient() {
             <button
               type="button"
               onClick={handleInstallClick}
+              title={t.nav.installApp}
+              aria-label={t.nav.installApp}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-1.5 text-xs font-bold transition-all shadow-xs"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t.nav.installApp}</span>
+              <span className="hidden xl:inline">{t.nav.installApp}</span>
             </button>
 
             <button
@@ -684,7 +710,7 @@ export default function HomeClient() {
             <input
               ref={heroFileInputRef}
               type="file"
-              accept=".pdf,application/pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+              accept={CONVERT_ACCEPT}
               multiple
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {
@@ -738,23 +764,15 @@ export default function HomeClient() {
                 </div>
 
                 <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100/90 dark:bg-rose-950/70 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                    <Sparkles className="h-3 w-3" />
-                    <span>Instant File Drop</span>
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight uppercase text-slate-900 dark:text-white">
-                    DROP PDF HERE
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                    Drag & drop your PDF or image here — then pick any tool below to open it right away
-                  </p>
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">{t.drop.title}</h2>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{t.drop.hint}</p>
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
                   <span className="inline-flex items-center gap-2 rounded-xl bg-rose-600 group-hover:bg-rose-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm shadow-rose-600/20 transition-all">
                     <FileText className="h-4 w-4" />
-                    <span>Select PDF or Image</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    <span>{t.drop.button}</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
                   </span>
                 </div>
               </div>
@@ -767,19 +785,19 @@ export default function HomeClient() {
           <div ref={toolsSectionRef} className="pt-4 scroll-mt-20 space-y-4">
             {/* Compact Active File Pill right above the main tools when a file is dropped */}
             {droppedFiles.length > 0 && (
-              <div className="mx-auto max-w-2xl flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-500/80 bg-emerald-50/90 dark:bg-emerald-950/40 px-4 py-3 text-left shadow-md">
+              <div className={`mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 text-start shadow-md ${filesFit ? "border-emerald-500/80 bg-emerald-50/90 dark:bg-emerald-950/40" : "border-amber-500/80 bg-amber-50/90 dark:bg-amber-950/40"}`}>
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  {filesFit ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <HelpCircle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />}
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
                       {droppedFiles[0].name}
-                      {droppedFiles.length > 1 && ` (+${droppedFiles.length - 1} more)`}
-                      <span className="ml-2 font-mono text-[11px] font-normal text-slate-500">
+                      {droppedFiles.length > 1 && ` (+${droppedFiles.length - 1})`}
+                      <span className="ms-2 font-mono text-[11px] font-normal text-slate-500">
                         ({formatFileSize(droppedFiles.reduce((a, f) => a + f.size, 0))})
                       </span>
                     </p>
-                    <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      File ready! Click any tool below to open it directly:
+                    <p role="status" className={`text-[11px] font-semibold ${filesFit ? "text-emerald-700 dark:text-emerald-300" : "text-amber-800 dark:text-amber-300"}`}>
+                      {filesFit ? t.drop.ready : t.drop.noTool}
                     </p>
                   </div>
                 </div>
@@ -790,18 +808,17 @@ export default function HomeClient() {
                     onClick={() => heroFileInputRef.current?.click()}
                     className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
                   >
-                    Change
+                    {t.drop.change}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setDroppedFiles([]);
-                      if (typeof window !== "undefined") {
-                        window.__pdfStudioPendingFiles = null;
-                      }
+                      window.__pdfStudioPendingFiles = null;
                     }}
                     className="rounded-lg border border-emerald-200 bg-white p-1 text-slate-500 hover:text-red-600"
-                    title="Clear file"
+                    title={t.common.clear}
+                    aria-label={t.common.clear}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -819,7 +836,7 @@ export default function HomeClient() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {t.filters.all} ({toolsDirectory.length})
+                {t.filters.all} ({countIn("all")})
               </button>
 
               <button
@@ -831,7 +848,7 @@ export default function HomeClient() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {t.filters.popular} (6)
+                {t.filters.popular} ({countIn("popular")})
               </button>
 
               <button
@@ -843,7 +860,7 @@ export default function HomeClient() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {t.filters.scan_edit} (5)
+                {t.filters.scan_edit} ({countIn("scan_edit")})
               </button>
 
               <button
@@ -855,7 +872,7 @@ export default function HomeClient() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {t.filters.organize} (4)
+                {t.filters.organize} ({countIn("organize")})
               </button>
 
               <button
@@ -867,7 +884,7 @@ export default function HomeClient() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {t.filters.convert} (3)
+                {t.filters.convert} ({countIn("convert")})
               </button>
             </div>
           </div>
@@ -880,14 +897,14 @@ export default function HomeClient() {
             return (
               <Link
                 key={tool.id}
-                href={tool.href}
+                href={toolUrl(tool.href)}
                 onClick={() => {
-                  if (typeof window !== "undefined" && droppedFiles.length > 0) {
+                  if (typeof window !== "undefined" && filesFit) {
                     window.__pdfStudioPendingFiles = droppedFiles;
                   }
                 }}
                 className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:bg-slate-900/60 ${
-                  droppedFiles.length > 0
+                  filesFit
                     ? "border-rose-300 ring-2 ring-rose-500/15 hover:border-rose-500 dark:border-rose-800"
                     : "border-slate-200/90 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700"
                 }`}
@@ -903,7 +920,7 @@ export default function HomeClient() {
                     {tool.popular && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-xs shadow-orange-500/20">
                         <Sparkles className="h-2.5 w-2.5" />
-                        <span>Popular</span>
+                        <span>{t.drop.popular}</span>
                       </span>
                     )}
                   </div>
@@ -1123,11 +1140,11 @@ export default function HomeClient() {
                 {t.footer.organize}
               </p>
               <ul className="space-y-2">
-                <li><Link href="/tools/compress-pdf" className="hover:text-rose-600">{t.tools.compressTitle}</Link></li>
-                <li><Link href="/tools/merge-pdf" className="hover:text-rose-600">{t.nav.merge}</Link></li>
-                <li><Link href="/tools/split-pdf" className="hover:text-rose-600">{t.nav.split}</Link></li>
-                <li><Link href="/tools/rotate-pdf" className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
-                <li><Link href="/tools/organize-pdf" className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
+                <li><Link href={toolUrl("/tools/compress-pdf")} className="hover:text-rose-600">{t.tools.compressTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/merge-pdf")} className="hover:text-rose-600">{t.nav.merge}</Link></li>
+                <li><Link href={toolUrl("/tools/split-pdf")} className="hover:text-rose-600">{t.nav.split}</Link></li>
+                <li><Link href={toolUrl("/tools/rotate-pdf")} className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/organize-pdf")} className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
                 <li><Link href="/jpg-to-pdf" className="hover:text-rose-600">{t.tools.imagesToPdfTitle}</Link></li>
               </ul>
             </div>
@@ -1150,15 +1167,15 @@ export default function HomeClient() {
                 {t.footer.editScan}
               </p>
               <ul className="space-y-2">
-                <li><Link href="/tools/edit-pdf" className="hover:text-rose-600 font-semibold">Edit PDF Text</Link></li>
-                <li><Link href="/tools/scan" className="hover:text-rose-600">{t.nav.scan}</Link></li>
-                <li><Link href="/tools/sign-pdf" className="hover:text-rose-600">{t.tools.signTitle}</Link></li>
+                <li><Link href={toolUrl("/tools/edit-pdf")} className="hover:text-rose-600 font-semibold">Edit PDF Text</Link></li>
+                <li><Link href={toolUrl("/tools/scan")} className="hover:text-rose-600">{t.nav.scan}</Link></li>
+                <li><Link href={toolUrl("/tools/sign-pdf")} className="hover:text-rose-600">{t.tools.signTitle}</Link></li>
                 <li><Link href="/pdf-to-text" className="hover:text-rose-600">PDF to Text</Link></li>
                 <li><Link href="/pdf-to-jpg" className="hover:text-rose-600">PDF to JPG</Link></li>
-                <li><Link href="/tools/compress-image" className="hover:text-rose-600">{t.site.compressImage}</Link></li>
-                <li><Link href="/tools/unlock-pdf" className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
-                <li><Link href="/tools/heic-to-jpg" className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
-                <li><Link href="/tools/image-to-text" className="hover:text-rose-600">{t.site.imageToText}</Link></li>
+                <li><Link href={toolUrl("/tools/compress-image")} className="hover:text-rose-600">{t.site.compressImage}</Link></li>
+                <li><Link href={toolUrl("/tools/unlock-pdf")} className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
+                <li><Link href={toolUrl("/tools/heic-to-jpg")} className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
+                <li><Link href={toolUrl("/tools/image-to-text")} className="hover:text-rose-600">{t.site.imageToText}</Link></li>
                 <li><Link href="/pdf-tools" className="hover:text-rose-600 font-semibold">{t.site.allTools}</Link></li>
               </ul>
             </div>

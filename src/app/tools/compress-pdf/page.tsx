@@ -5,7 +5,9 @@ import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 import React, { useState } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
-import { compressPDFDocument, downloadBlob } from "@/lib/pdf/pdf-utils";
+import Link from "next/link";
+import { downloadBlob } from "@/lib/pdf/pdf-utils";
+import { toolHref, type AnyLocale } from "@/lib/seo/site-index";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   FileText,
@@ -42,6 +44,7 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
   const [progressText, setProgressText] = useState<string>("");
   const [resultBytes, setResultBytes] = useState<Uint8Array | null>(null);
   const [savedRatio, setSavedRatio] = useState<number | null>(null);
+  const [flattened, setFlattened] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const missedTarget = Boolean(targetKb && resultBytes && resultBytes.length > targetKb * 1024);
 
@@ -76,26 +79,28 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
     setProgressText(t.toolUi.compress.analyzing);
 
     try {
-      const compressed = await compressPDFDocument(
+      const { compressPDFDocument } = await import("@/lib/pdf/compress-pdf");
+      const { bytes: compressed, flattened: pagesFlattened } = await compressPDFDocument(
         file,
         level,
         targetKb,
         (current, total) => {
           setProgressText(
             language === "AR"
-              ? `جاري تحسين الصفحة ${current} من ${total}...`
+              ? `جاري ضغط العنصر ${current} من ${total}...`
               : language === "FR"
-                ? `Optimisation de la page ${current} sur ${total}...`
+                ? `Compression de l'image ${current} sur ${total}...`
                 : language === "ES"
-                  ? `Optimizando página ${current} de ${total}...`
+                  ? `Comprimiendo imagen ${current} de ${total}...`
                   : language === "RU"
-                    ? `Оптимизация страницы ${current} из ${total}...`
-                    : `Optimizing page ${current} of ${total}...`
+                    ? `Сжатие изображения ${current} из ${total}...`
+                    : `Compressing image ${current} of ${total}...`
           );
         }
       );
 
       setResultBytes(compressed);
+      setFlattened(pagesFlattened);
 
       const ratio = Math.max(
         0,
@@ -235,7 +240,13 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
             {/* Result Stats */}
             {missedTarget && resultBytes && targetKb && (
               <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                {t.toolUi.compress.targetMissed.replace("{size}", formatBytes(resultBytes.length)).replace("{limit}", formatBytes(targetKb * 1024))}
+                {t.toolUi.compress.targetMissed.replace("{size}", formatBytes(resultBytes.length)).replace("{limit}", formatBytes(targetKb * 1024))}{" "}
+                <Link href={toolHref("/tools/split-pdf", language.toLowerCase() as AnyLocale)} className="font-bold underline">{t.tools.splitTitle}</Link>
+              </div>
+            )}
+            {resultBytes && flattened && (
+              <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                {t.toolUi.compress.flattened}
               </div>
             )}
             {resultBytes && !missedTarget && (
@@ -244,7 +255,7 @@ export default function CompressPdfPage({ targetKb }: CompressPdfPageProps = {})
                   language === "AR"
                     ? `\u0627\u0643\u062A\u0645\u0644 \u0627\u0644\u0636\u063A\u0637 \u0628\u0646\u062C\u0627\u062D! \u0627\u0644\u062D\u062C\u0645 \u0627\u0644\u0645\u0636\u063A\u0648\u0637: ${formatBytes(resultBytes.length)} (\u0646\u0633\u0628\u0629 \u0627\u0644\u062A\u062E\u0641\u064A\u0636: ${savedRatio}%)`
                     : language === "FR"
-                      ? `Compression terminee ! Taille : ${formatBytes(resultBytes.length)} (reduction : ${savedRatio}%)`
+                      ? `Compression terminée ! Taille : ${formatBytes(resultBytes.length)} (réduction : ${savedRatio} %)`
                       : language === "ES"
                         ? `¡Compresión completada! Tamaño: ${formatBytes(resultBytes.length)} (reducción: ${savedRatio}%)`
                         : language === "RU"

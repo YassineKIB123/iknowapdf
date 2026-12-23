@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import { downloadBlob, loadPdfJs } from "@/lib/pdf/pdf-utils";
+import { downloadBlob, loadPdfJs, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 import { setImageDensity } from "@/lib/image/image-density";
 import {
   FileImage,
@@ -69,7 +69,7 @@ export default function PdfToImagesPage({
     try {
       const pdfjs = await loadPdfJs();
       const arrayBuffer = await targetFile.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+      pdf = await pdfjs.getDocument({ data: arrayBuffer, ...PDFJS_DOC_OPTIONS }).promise;
       const renderedList: RenderedPage[] = [];
 
       for (let i = 1; i <= pdf.numPages; i++) {

@@ -555,7 +555,7 @@ const SPECIAL_CONTENT: Record<string, PseoExtraContent> = {
         heading: "What “without losing quality” actually means",
         paragraphs: [
           "There are two ways to make a PDF smaller. Lossless clean-up strips document metadata and repacks the file structure more compactly. Text, vector graphics and images are left exactly as they were, and text stays selectable.",
-          "Stronger presets re-render each page as a compressed image. That saves far more space, but fine detail softens and text can no longer be selected or searched.",
+          "The stronger presets also make the pictures in the file smaller. That saves far more space on scans and photos, but fine detail in those pictures softens. Real text stays sharp and selectable.",
         ],
       },
       {
@@ -649,34 +649,34 @@ const OCR_NOTE = "The converter can read text from scans using OCR. Review the r
 
 const CONVERSION_CONTENT: Record<string, PseoExtraContent> = {
   "pdf-to-word": conversion(
-    ["An editable .docx file with headings, paragraphs and support for simple tables, columns and embedded images.", "OCR makes text in scans editable, including scan regions on pages with selectable text."],
-    ["Review complex layouts, merged table cells and OCR text in Word before sharing the result."],
-    [{ q: "Will the Word file look exactly like my PDF?", a: "The converter preserves page size and orientation and rebuilds common layouts. Text can reflow in Word, and complex formatting may need touch-ups." }]
+    ["An editable .docx file with headings, paragraphs, lists, tables, columns, headers and footers, links and pictures.", "Pages that are only a picture are read with OCR, so scans become editable text too."],
+    ["Review complex layouts and OCR text in Word before sharing the result.", "Word uses its own fonts when the PDF's font isn't installed on your computer, so lines can break a little differently."],
+    [{ q: "Will the Word file look exactly like my PDF?", a: "Page size, columns, tables, pictures and text styles are rebuilt, and most documents keep the same number of pages. Forms and posters keep their text in place on top of the page background. Complex pages may still need touch-ups." }]
   ),
   "word-to-pdf": conversion(
-    [".docx headings, paragraphs, lists and embedded images converted into a PDF.", "A file that opens the same way on every device."],
-    ["Only .docx files (Word 2007 and later) are supported.", "Complex layouts — text boxes, multi-column pages, headers and footers — may not be reproduced exactly. Check the result before sending it."],
+    ["Your .docx file as a PDF with its headings, lists, tables, columns, pictures, headers, footers and page numbers.", "Text you can select and search, in a file that opens the same way on every device."],
+    ["Old .doc files have to be saved as .docx first.", "Common Office fonts are replaced by free fonts with the same letter widths. Rare fonts are replaced by the closest match, which can move line breaks."],
     [{ q: "Can I convert an old .doc file?", a: "Not directly. Open it in Word, Google Docs or LibreOffice, save it as .docx, then convert." }]
   ),
   "pdf-to-excel": conversion(
-    ["An .xlsx workbook with one sheet per PDF page.", "Text grouped into rows and columns based on its position on the page."],
-    ["Works best on PDFs with clearly aligned tables. Merged or multi-line cells may need tidying in Excel.", OCR_NOTE],
-    [{ q: "Will my table columns line up?", a: "For simple, well-aligned tables usually yes. Irregular layouts may put values in the wrong column, so review the sheet before using it." }]
+    ["An .xlsx workbook with the tables of your PDF in cells. A table that goes on over several pages stays in one sheet.", "Numbers, prices, percentages and dates become real values you can sum, sort and filter."],
+    ["Pictures and charts are left out. Labels inside charts are kept as text.", OCR_NOTE],
+    [{ q: "Will my table columns line up?", a: "Usually yes, for tables with and without lines. Unusual layouts can put a value in the wrong column, so review the sheet before using it." }]
   ),
   "excel-to-pdf": conversion(
-    ["Each worksheet converted into PDF pages.", "A read-only copy you can share without exposing formulas."],
-    ["Charts, images and some formatting (colours, conditional formatting) may not carry over.", "Very wide sheets are harder to fit on a page — hide columns you do not need first."],
+    ["Each worksheet as PDF pages, with its number formats, colours, borders, conditional formatting, charts and pictures.", "A read-only copy you can share without exposing formulas."],
+    ["Page size, print area, margins and scaling set in Excel are used. Without them, wide sheets are made to fit the page.", "Very wide sheets get small text: hide columns you do not need first."],
     [{ q: "Are my formulas included?", a: "The PDF shows the values, not the formulas, which is usually what you want when sharing a spreadsheet." }]
   ),
   "pdf-to-powerpoint": conversion(
-    ["A .pptx presentation with one slide per PDF page.", "Each slide shows the page as an image, so it looks like the original."],
-    ["Slides are images: the text is not editable in PowerPoint.", "Good for presenting a PDF; not for rebuilding a deck."],
-    [{ q: "Can I edit the text after converting?", a: "No — each slide is an image of the page. Add new text boxes on top in PowerPoint, or edit the PDF first." }]
+    ["A .pptx presentation with one slide per PDF page.", "Text in editable text boxes at its original place, photos you can move, and the rest of the page as the slide background."],
+    ["Lines, shapes and charts are part of the background picture, so they can't be edited one by one.", OCR_NOTE],
+    [{ q: "Can I edit the text after converting?", a: "Yes. Every paragraph, title and list is a normal PowerPoint text box. Only a page that can't be read clearly, such as a blurry scan, stays a picture." }]
   ),
   "powerpoint-to-pdf": conversion(
-    ["A PDF with one page per slide, including text, embedded images and the original slide size."],
-    ["Themes, charts, grouped graphics and complex formatting may look different. Use PowerPoint's PDF export when you need an exact match."],
-    [{ q: "Will the PDF match my slide design?", a: "The converter rebuilds basic text and images at their slide positions. Check slides with charts, master layouts or custom formatting before sharing." }]
+    ["A PDF with one page per slide in the original slide size, including themes, shapes, tables, charts, SmartArt and pictures.", "Text you can select and search. Hidden slides are left out."],
+    ["Animations and videos can't be part of a PDF.", "Rare fonts are replaced by the closest free match, so check slides with tight text before sharing."],
+    [{ q: "Will the PDF match my slide design?", a: "Layouts, master slides, colours, charts and pictures are drawn as in the presentation. Special effects such as 3D shapes and some shadows are simplified." }]
   ),
   "jpg-to-pdf": conversion(
     ["One PDF with each image as a page, in the order you choose.", "Works with JPG, PNG and WebP photos."],
@@ -699,14 +699,14 @@ const CONVERSION_CONTENT: Record<string, PseoExtraContent> = {
     [{ q: "Why are PNG files so big?", a: "PNG is lossless, so it keeps every pixel. That is ideal for text and diagrams but larger than JPG for photos." }]
   ),
   "pdf-to-text": conversion(
-    ["The plain text of every page, ready to copy or download as a .txt file."],
-    ["The result contains plain text.", OCR_NOTE],
-    [{ q: "Why is the output empty?", a: "OCR may have been unable to read the scan. Try a sharper scan or select the language of the document before converting." }]
+    ["The text of every page as a .txt file: paragraphs in reading order, columns one after the other, and tables with tabs between the cells."],
+    ["The result contains plain text, without fonts or pictures.", OCR_NOTE],
+    [{ q: "Why is some text missing or wrong?", a: "On scanned pages OCR can misread blurry or very small text. Try a sharper scan, or select the language of the document before converting." }]
   ),
   "text-to-pdf": conversion(
-    ["A clean PDF from plain text or Markdown files.", "Non-Latin scripts such as Arabic or Cyrillic are supported."],
-    ["Formatting is plain: use Word to PDF if you need headings, lists and styling."],
-    [{ q: "Can I convert a .md file?", a: "Yes — Markdown files are accepted and converted as text." }]
+    ["A clean PDF from plain text, with the line breaks and indents of your file.", "Markdown files become formatted pages with headings, lists, tables and links."],
+    ["Arabic, Cyrillic, Greek and accented text is supported.", "Use Word to PDF if you need your own fonts and page layout."],
+    [{ q: "Can I convert a .md file?", a: "Yes. Markdown headings, lists, tables, links and code blocks are formatted in the PDF." }]
   ),
 };
 
@@ -759,8 +759,8 @@ export function getPseoExtraContent(page: PseoPageData): PseoExtraContent {
         id: "how",
         heading: "What happens to your PDF",
         paragraphs: [
-          `First the file is repacked and its metadata removed without touching the content. If that alone gets it under ${size}, you get that version and the text stays selectable.`,
-          `If not, each page is re-rendered as a compressed image, with resolution and quality lowered step by step to fit ${size}. The pages look the same at normal zoom, but text can no longer be selected or searched — so keep your original file.`,
+          `First the file is repacked and its metadata removed without touching the content. If that alone gets it under ${size}, you get that version.`,
+          `If not, the pictures in the file are made smaller step by step, and you get the best-looking version that fits ${size}. Text stays selectable. Only when nothing else fits are whole pages turned into pictures, and the tool tells you so. Keep your original file either way.`,
         ],
       });
       sections.push({ id: "troubleshooting", heading: `Still above ${size}? Try this`, bullets: troubleshootingEn(kb) });

@@ -12,16 +12,16 @@ iKnowAPDF is an independent web app built and maintained by Yassine K. It offers
 
 ## Tools
 - All tools hub: https://iknowapdf.lol/pdf-tools
-- Compress PDF: https://iknowapdf.lol/tools/compress-pdf (Lossless / High Quality, Recommended and Extreme presets; Recommended and Extreme re-render pages as JPEG images)
-- Merge PDF: https://iknowapdf.lol/tools/merge-pdf (combine files in a chosen order)
+- Compress PDF: https://iknowapdf.lol/tools/compress-pdf (Lossless / High Quality, Recommended and Extreme presets; Recommended and Extreme make pictures smaller and keep text, links and forms)
+- Merge PDF: https://iknowapdf.lol/tools/merge-pdf (combine files in a chosen order; keeps bookmarks, links and form fields)
 - Split PDF: https://iknowapdf.lol/tools/split-pdf (extract page ranges or split into separate files)
 - Rotate PDF: https://iknowapdf.lol/tools/rotate-pdf
 - Organize PDF: https://iknowapdf.lol/tools/organize-pdf (reorder pages by dragging, delete pages, extract selected pages into a new PDF)
-- Sign PDF: https://iknowapdf.lol/tools/sign-pdf (drawn, typed or uploaded signatures, date stamps, optional page listing SHA-256 hashes; not a certificate-based digital signature)
-- Edit PDF: https://iknowapdf.lol/tools/edit-pdf (edit existing text, add text, shapes, images, whiteout; edited pages are flattened on export)
+- Sign PDF: https://iknowapdf.lol/tools/sign-pdf (drawn, typed or uploaded signatures, dates, optional signing record page with the SHA-256 hash of the original file; not a certificate-based digital signature)
+- Edit PDF: https://iknowapdf.lol/tools/edit-pdf (edit existing text, add text, shapes, images, whiteout; removed text is taken out of the page, the rest stays selectable)
 - Scan to PDF: https://iknowapdf.lol/tools/scan (camera or photo capture, crop, perspective correction, filters; for text recognition use Image to Text)
-- Convert: https://iknowapdf.lol/tools/convert (PDF to/from Word, Excel, PowerPoint, text)
-- Images to PDF: https://iknowapdf.lol/tools/images-to-pdf
+- Convert: https://iknowapdf.lol/tools/convert (PDF to/from Word, Excel, PowerPoint, text; scanned pages are read with OCR)
+- Images to PDF: https://iknowapdf.lol/tools/images-to-pdf (JPG, PNG, WebP, HEIC and more; JPG files go in unchanged)
 - PDF to Images: https://iknowapdf.lol/tools/pdf-to-images
 - Watermark PDF: https://iknowapdf.lol/tools/watermark-pdf
 - Sanitize PDF: https://iknowapdf.lol/tools/sanitize-pdf (clears document metadata and XMP, rebuilds the file without old revisions, optional form flattening)
@@ -54,7 +54,7 @@ iKnowAPDF is an independent web app built and maintained by Yassine K. It offers
 ## FAQ
 - Are files uploaded? No. The PDF tools read files in the browser and produce the result locally. This can be checked in browser developer tools (Network tab).
 - Is there a file-size limit? None is imposed by iKnowAPDF; very large files are limited by the device's memory.
-- Can it compress a PDF to an exact size? Size-target pages (for example https://iknowapdf.lol/compress-pdf-under-200kb) aim for the target with up to two passes; long documents may need to be split first.
+- Can it compress a PDF to an exact size? Size-target pages (for example https://iknowapdf.lol/compress-pdf-under-200kb) lower the picture quality step by step until the file fits; long documents may need to be split first.
 - Does it do OCR? Yes, as text extraction: https://iknowapdf.lol/tools/image-to-text reads text from images and scanned PDFs in the browser. It does not turn a scan into a searchable PDF.
 
 ## More

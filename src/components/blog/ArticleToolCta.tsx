@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Zap, ShieldCheck, Sparkles, UploadCloud } from "lucide-react";
 import { ToolCtaConfig } from "@/lib/blog/types";
+import { acceptFor } from "@/lib/file-types";
 
 interface ArticleToolCtaProps {
   cta: ToolCtaConfig;
@@ -30,7 +31,8 @@ export function ArticleToolCta({ cta }: ArticleToolCtaProps) {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,application/pdf,image/*"
+        accept={acceptFor(cta.href)}
+        multiple
         onChange={handleQuickFileSelect}
         className="hidden"
       />
@@ -72,7 +74,7 @@ export function ArticleToolCta({ cta }: ArticleToolCtaProps) {
             className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-2xs"
           >
             <UploadCloud className="h-4 w-4 text-rose-600" />
-            <span>Drop / Select File</span>
+            <span>Select File</span>
           </button>
           <Link
             href={cta.href}

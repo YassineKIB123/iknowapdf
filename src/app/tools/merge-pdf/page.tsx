@@ -33,26 +33,13 @@ export default function MergePdfPage() {
     setSuccessMessage(null);
   };
 
-  const handleMoveUp = (index: number) => {
-    if (index === 0) return;
+  const handleMove = (from: number, to: number) => {
     setFiles((prev) => {
       const updated = [...prev];
-      const temp = updated[index];
-      updated[index] = updated[index - 1];
-      updated[index - 1] = temp;
+      updated.splice(to, 0, ...updated.splice(from, 1));
       return updated;
     });
-  };
-
-  const handleMoveDown = (index: number) => {
-    if (index === files.length - 1) return;
-    setFiles((prev) => {
-      const updated = [...prev];
-      const temp = updated[index];
-      updated[index] = updated[index + 1];
-      updated[index + 1] = temp;
-      return updated;
-    });
+    setSuccessMessage(null);
   };
 
   const handleClearAll = () => {
@@ -70,7 +57,7 @@ export default function MergePdfPage() {
 
     try {
       const mergedBytes = await mergePDFs(files);
-      const outputFilename = `iknowapdf_merged_${Date.now()}.pdf`;
+      const outputFilename = "merged.pdf";
 
       downloadBlob(mergedBytes, outputFilename);
       setSuccessMessage(
@@ -128,8 +115,7 @@ export default function MergePdfPage() {
             <FileListPreview
               files={files}
               onRemove={handleRemoveFile}
-              onMoveUp={handleMoveUp}
-              onMoveDown={handleMoveDown}
+              onMove={isProcessing ? undefined : handleMove}
             />
 
             {errorMessage && (

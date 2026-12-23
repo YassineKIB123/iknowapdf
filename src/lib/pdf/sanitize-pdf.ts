@@ -1,4 +1,5 @@
 import { PDFDict, PDFDocument, PDFName, PDFStream } from "pdf-lib";
+import { openPdfForEditing } from "./pdf-utils";
 import { runQpdf } from "./qpdf";
 
 interface SanitizeOptions {
@@ -7,18 +8,30 @@ interface SanitizeOptions {
   flattenForms: boolean;
 }
 
+function flattenFields(pdf: PDFDocument) {
+  pdf.getForm().flatten();
+  // pdf-lib can delete widget objects without removing their references from the page.
+  for (const page of pdf.getPages()) {
+    const annotations = page.node.Annots();
+    if (!annotations) continue;
+    for (let i = annotations.size() - 1; i >= 0; i--) {
+      if (!(annotations.lookup(i) instanceof PDFDict)) annotations.remove(i);
+    }
+  }
+}
+
 export async function sanitizePdf(bytes: ArrayBuffer, options: SanitizeOptions): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const opened = await openPdfForEditing(bytes);
+  let pdf = opened.doc;
 
   if (options.flattenForms) {
-    pdf.getForm().flatten();
-    // pdf-lib can delete widget objects without removing their references from the page.
-    for (const page of pdf.getPages()) {
-      const annotations = page.node.Annots();
-      if (!annotations) continue;
-      for (let i = annotations.size() - 1; i >= 0; i--) {
-        if (!(annotations.lookup(i) instanceof PDFDict)) annotations.remove(i);
-      }
+    try {
+      flattenFields(pdf);
+    } catch {
+      // pdf-lib gives up on forms with fields that have no look of their own. qpdf draws those itself.
+      const { output } = await runQpdf(["--generate-appearances", "--flatten-annotations=all", "/in.pdf", "/out.pdf"], opened.bytes);
+      if (!output?.length) throw new Error("The form fields in this PDF are damaged, so they can't be flattened.");
+      pdf = await PDFDocument.load(output, { updateMetadata: false });
     }
   }
   if (options.stripInfoDict) delete pdf.context.trailerInfo.Info;
@@ -46,4 +59,16 @@ export async function sanitizePdf(bytes: ArrayBuffer, options: SanitizeOptions):
     throw new Error("The PDF could not be rewritten after removing metadata.");
   }
   return clean.output;
+}
+
+/** Makes the filled values of a form part of its pages. */
+export async function flattenForm(file: File): Promise<{ bytes: Uint8Array; fields: number }> {
+  const bytes = await file.arrayBuffer();
+  let fields = 0;
+  try {
+    fields = (await openPdfForEditing(bytes, file.name)).doc.getForm().getFields().length;
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === "PdfUnreadableError") throw error;
+  }
+  return { bytes: await sanitizePdf(bytes, { stripInfoDict: false, stripXmpAndRebuildXref: false, flattenForms: true }), fields };
 }

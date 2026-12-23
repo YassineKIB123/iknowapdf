@@ -46,6 +46,8 @@ const ACCEPT =
 
 interface CompressImagePageProps {
   targetKb?: number;
+  /** Smallest size a form accepts, in KB. */
+  minKb?: number;
 }
 
 let idCounter = 0;
@@ -68,14 +70,14 @@ const inputClass =
 
 const labelClass = "text-xs font-semibold text-slate-600 dark:text-slate-400";
 
-export default function CompressImagePage({ targetKb }: CompressImagePageProps = {}) {
+export default function CompressImagePage({ targetKb, minKb }: CompressImagePageProps = {}) {
   const { t } = useLanguage();
   const presetTarget =
     targetKb && Number.isFinite(targetKb) && targetKb > 0 ? Math.round(targetKb) : undefined;
 
   const [items, setItems] = useState<CompressQueueItem[]>([]);
   const [targetInput, setTargetInput] = useState<string>(String(presetTarget ?? DEFAULT_TARGET_KB));
-  const [minInput, setMinInput] = useState<string>("");
+  const [minInput, setMinInput] = useState<string>(minKb ? String(minKb) : "");
   const [resizeMode, setResizeMode] = useState<ResizeMode>("original");
   const [maxDimInput, setMaxDimInput] = useState<string>("1600");
   const [widthInput, setWidthInput] = useState<string>("");

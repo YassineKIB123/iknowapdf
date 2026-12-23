@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import { downloadBlob, loadPdfJs } from "@/lib/pdf/pdf-utils";
+import { downloadBlob, loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 import {
   RotateCw,
   RotateCcw,
@@ -62,7 +62,7 @@ export default function RotatePdfPage() {
     try {
       const pdfjs = await loadPdfJs();
       const arrayBuffer = await selected.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+      pdf = await pdfjs.getDocument({ data: arrayBuffer, ...PDFJS_DOC_OPTIONS }).promise;
       const loadedThumbnails: PageThumbnail[] = [];
 
       for (let i = 1; i <= pdf.numPages; i++) {
@@ -138,8 +138,8 @@ export default function RotatePdfPage() {
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const { PDFDocument, degrees } = await import("pdf-lib");
-      const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+      const { degrees } = await import("pdf-lib");
+      const { doc: pdfDoc } = await openPdfForEditing(arrayBuffer, file.name);
       const pages = pdfDoc.getPages();
 
       pages.forEach((page, idx) => {
@@ -150,7 +150,7 @@ export default function RotatePdfPage() {
         }
       });
 
-      const rotatedBytes = await pdfDoc.save({ useObjectStreams: true });
+      const rotatedBytes = await pdfDoc.save({ useObjectStreams: true, updateFieldAppearances: false });
       const fileName = `rotated_${file.name}`;
       downloadBlob(rotatedBytes, fileName);
       setSuccessMessage(`Success! Saved and downloaded "${fileName}".`);

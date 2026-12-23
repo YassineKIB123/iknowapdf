@@ -1,28 +1,20 @@
 "use client";
 
+import React, { useEffect, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Images, Loader2, Target, Trash2, X } from "lucide-react";
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
-
-import React, { useState, useEffect } from "react";
-import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
+import { ToolLayout } from "@/components/tools/ToolLayout";
 import { useLanguage } from "@/context/LanguageContext";
-import { FileListPreview } from "@/components/tools/FileListPreview";
-import { imagesToPDF, downloadBlob } from "@/lib/pdf/pdf-utils";
-import { isHeicFile, normalizeHeicFiles } from "@/lib/image/heic";
-import {
-  Images,
-  Loader2,
-  Trash2,
-  Settings2,
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Target,
-  AlertTriangle,
-} from "lucide-react";
+import { PICTURE_ACCEPT } from "@/lib/file-types";
+import { convertHeic, isHeicFile } from "@/lib/image/heic";
+import { downloadBlob } from "@/lib/pdf/pdf-utils";
+import { placePicture, type PicturePage } from "@/lib/pdf/picture-page";
 
-interface ImageMeta {
+interface Picture {
+  id: string;
+  file: File;
+  /** A small copy for the preview. */
   url: string;
   width: number;
   height: number;
@@ -33,182 +25,134 @@ interface ImagesToPdfPageProps {
   targetKb?: number;
 }
 
-function formatKb(bytes: number): string {
-  return bytes < 1024 * 1024
-    ? `${(bytes / 1024).toFixed(1)} KB`
-    : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
 /** Rough fixed PDF cost (header, xref, catalog) plus per-page objects, in bytes. */
 const PDF_BASE_OVERHEAD = 3000;
 const PDF_PAGE_OVERHEAD = 500;
 const MAX_TARGET_PASSES = 4;
 
+const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`);
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ""));
+
+/** Opens a picture the way the browser shows it. HEIC photos become JPEG first. Throws when it can't be read. */
+async function openFile(file: File): Promise<Picture> {
+  const ready = isHeicFile(file) ? await convertHeic(file, { type: "image/jpeg", quality: 0.92 }) : file;
+  const source = URL.createObjectURL(ready);
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height) throw new Error("empty");
+    // The preview shows a small copy: a page full of 12-megapixel photos stalls a phone.
+    const scale = Math.min(1, 640 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!small) throw new Error("no preview");
+    return { id: crypto.randomUUID(), file: ready, url: URL.createObjectURL(small), width, height };
+  } finally {
+    URL.revokeObjectURL(source);
+  }
+}
+
 export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {}) {
-  const { t, language } = useLanguage();
-  const presetTarget =
-    targetKb && Number.isFinite(targetKb) && targetKb > 0 ? Math.round(targetKb) : undefined;
-  const [progressText, setProgressText] = useState<string>("");
-  const [warningMessage, setWarningMessage] = useState<string | null>(null);
-  const [files, setFiles] = useState<File[]>([]);
-  const [imageMetas, setImageMetas] = useState<ImageMeta[]>([]);
-  const [previewIndex, setPreviewIndex] = useState<number>(0);
+  const { t } = useLanguage();
+  const labels = t.toolUi.imagesToPdf;
+  const presetTarget = targetKb && Number.isFinite(targetKb) && targetKb > 0 ? Math.round(targetKb) : undefined;
 
-  const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
-  const [margin, setMargin] = useState<number>(0);
-  const [pageSize, setPageSize] = useState<"A4" | "fit">("A4");
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [layout, setLayout] = useState<PicturePage>({ orientation: "auto", margin: 0, pageSize: "A4" });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
 
-  const [isConverting, setIsConverting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const picturesRef = useRef<Picture[]>([]);
+  useEffect(() => {
+    picturesRef.current = pictures;
+  }, [pictures]);
+  useEffect(() => () => picturesRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
 
-  const [heicConverting, setHeicConverting] = useState(0);
+  const clearMessages = () => {
+    setError(null);
+    setWarning(null);
+    setSuccess(null);
+  };
 
-  const handleFilesSelected = async (incoming: File[]) => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    // iPhone HEIC photos are turned into JPGs first so every browser can place them in the PDF.
-    let newFiles = incoming;
-    const heicCount = incoming.filter(isHeicFile).length;
-    if (heicCount > 0) {
-      setHeicConverting(heicCount);
+  const addFiles = async (files: File[]) => {
+    clearMessages();
+    const failed: string[] = [];
+    // One at a time: a dozen phone photos decoded together can take all the memory of a phone.
+    for (const [i, file] of files.entries()) {
+      setBusy(fill(labels.opening, { n: i + 1, total: files.length }));
       try {
-        newFiles = await normalizeHeicFiles(incoming);
-      } catch (err: unknown) {
-        setErrorMessage(err instanceof Error ? err.message : "A HEIC photo couldn't be converted.");
-        newFiles = incoming.filter((f) => !isHeicFile(f));
-      } finally {
-        setHeicConverting(0);
+        const picture = await openFile(file);
+        setPictures((prev) => [...prev, picture]);
+      } catch {
+        failed.push(`"${file.name}"`);
       }
-      if (newFiles.length === 0) return;
     }
-
-    const loadMetas = newFiles.map(
-      (file) =>
-        new Promise<ImageMeta>((resolve) => {
-          const url = URL.createObjectURL(file);
-          const img = new Image();
-          img.onload = () => {
-            resolve({ url, width: img.naturalWidth, height: img.naturalHeight });
-          };
-          img.onerror = () => {
-            resolve({ url, width: 800, height: 1100 });
-          };
-          img.src = url;
-        })
-    );
-
-    const resolvedMetas = await Promise.all(loadMetas);
-
-    if (files.length === 0 && resolvedMetas[0]) {
-      const first = resolvedMetas[0];
-      setOrientation(first.width > first.height ? "landscape" : "portrait");
-    }
-
-    setFiles((prev) => [...prev, ...newFiles]);
-    setImageMetas((prev) => [...prev, ...resolvedMetas]);
+    setBusy(null);
+    if (failed.length) setError(fill(labels.unreadable, { files: failed.join(", ") }));
   };
 
-  const imageMetasRef = React.useRef<ImageMeta[]>([]);
-  useEffect(() => {
-    imageMetasRef.current = imageMetas;
-  }, [imageMetas]);
-
-  useEffect(() => {
-    return () => {
-      imageMetasRef.current.forEach((meta) => URL.revokeObjectURL(meta.url));
-    };
-  }, []);
-
-  const handleRemoveFile = (index: number) => {
-    if (imageMetas[index]) {
-      URL.revokeObjectURL(imageMetas[index].url);
-    }
-    setFiles((prev) => prev.filter((_, idx) => idx !== index));
-    setImageMetas((prev) => prev.filter((_, idx) => idx !== index));
-    setPreviewIndex((prev) => Math.max(0, index <= prev ? prev - 1 : prev));
-    setSuccessMessage(null);
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= pictures.length || from === to) return;
+    setPictures((prev) => {
+      const next = [...prev];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
+    setSuccess(null);
   };
 
-  const handleMoveUp = (index: number) => {
-    if (index === 0) return;
-    setFiles((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[index - 1];
-      next[index - 1] = temp;
-      return next;
-    });
-    setImageMetas((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[index - 1];
-      next[index - 1] = temp;
-      return next;
-    });
-    setPreviewIndex(index - 1);
+  const remove = (picture: Picture) => {
+    URL.revokeObjectURL(picture.url);
+    setPictures((prev) => prev.filter((p) => p !== picture));
+    setSuccess(null);
   };
 
-  const handleMoveDown = (index: number) => {
-    if (index === files.length - 1) return;
-    setFiles((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[index + 1];
-      next[index + 1] = temp;
-      return next;
-    });
-    setImageMetas((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[index + 1];
-      next[index + 1] = temp;
-      return next;
-    });
-    setPreviewIndex(index + 1);
-  };
-
-  const handleClearAll = () => {
-    imageMetas.forEach((meta) => URL.revokeObjectURL(meta.url));
-    setFiles([]);
-    setImageMetas([]);
-    setPreviewIndex(0);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setWarningMessage(null);
+  const clearAll = () => {
+    pictures.forEach((p) => URL.revokeObjectURL(p.url));
+    setPictures([]);
+    clearMessages();
   };
 
   /**
-   * Re-encode the embedded images (JPEG, lower quality / smaller scale) until the PDF fits
-   * under `maxBytes`. Returns the smallest PDF produced, even if it is still above target.
+   * Re-encodes the pictures (JPEG, lower quality or smaller) until the PDF fits under `maxBytes`.
+   * Returns the smallest PDF made, even when it is still above the target.
    */
-  const shrinkPdfToTarget = async (
-    initial: Uint8Array,
-    maxBytes: number,
-    options: Parameters<typeof imagesToPDF>[1]
-  ): Promise<Uint8Array> => {
+  const shrinkToTarget = async (initial: Uint8Array, maxBytes: number): Promise<Uint8Array> => {
     const { compressImageToTarget } = await import("@/lib/image/compress-image");
-    const count = files.length;
+    const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
+    const count = pictures.length;
     let best = initial;
     let budget = (maxBytes - PDF_BASE_OVERHEAD - PDF_PAGE_OVERHEAD * count) / count;
 
     for (let pass = 0; pass < MAX_TARGET_PASSES && budget >= 1000; pass++) {
-      const compressed: File[] = [];
+      const smaller: File[] = [];
       let imageBytes = 0;
-      for (let i = 0; i < count; i++) {
-        setProgressText(`Optimizing image ${i + 1} of ${count} to fit under ${presetTarget} KB…`);
-        const result = await compressImageToTarget(files[i], {
+      for (const [i, { file }] of pictures.entries()) {
+        setBusy(fill(labels.shrinking, { n: i + 1, total: count, size: presetTarget ?? 0 }));
+        const result = await compressImageToTarget(file, {
           targetKb: budget / 1000,
           format: "image/jpeg",
           // ~A4 at 300 DPI: plenty for print, keeps "fit to image" pages a sane size.
           maxDimension: 2480,
         });
         imageBytes += result.bytes;
-        compressed.push(new File([result.blob], `page-${i + 1}.jpg`, { type: "image/jpeg" }));
+        smaller.push(new File([result.blob], `page-${i + 1}.jpg`, { type: "image/jpeg" }));
       }
 
-      const candidate = await imagesToPDF(compressed, options);
+      const candidate = await imagesToPDF(smaller, layout);
       if (candidate.length < best.length) best = candidate;
       if (candidate.length <= maxBytes) break;
 
@@ -219,76 +163,76 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
     return best;
   };
 
-  const handleConvert = async () => {
-    if (files.length === 0) return;
-
-    setIsConverting(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setWarningMessage(null);
-
+  const save = async () => {
+    clearMessages();
+    setBusy(labels.converting);
     try {
-      const pdfOptions = { orientation, margin, pageSize };
-      let pdfBytes = await imagesToPDF(files, pdfOptions);
-
-      let targetNote = "";
+      const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
+      let bytes = await imagesToPDF(pictures.map((p) => p.file), layout);
+      let note = "";
       if (presetTarget) {
         const maxBytes = presetTarget * 1000;
-        if (pdfBytes.length > maxBytes) {
-          pdfBytes = await shrinkPdfToTarget(pdfBytes, maxBytes, pdfOptions);
-        }
-        if (pdfBytes.length <= maxBytes) {
-          targetNote = ` Size: ${formatKb(pdfBytes.length)} (under ${presetTarget} KB).`;
-        } else {
-          setWarningMessage(
-            `Couldn't get this PDF under ${presetTarget} KB - the smallest version is ${formatKb(pdfBytes.length)}. Try fewer images, or compress the PDF further with Compress PDF.`
-          );
-        }
+        if (bytes.length > maxBytes) bytes = await shrinkToTarget(bytes, maxBytes);
+        if (bytes.length <= maxBytes) note = ` ${fill(labels.under, { size: presetTarget })}`;
+        else setWarning(fill(labels.missed, { limit: presetTarget, size: formatSize(bytes.length) }));
       }
-
-      const fileName = `images_converted_${Date.now()}.pdf`;
-      downloadBlob(pdfBytes, fileName);
-      setSuccessMessage(`Success! Converted ${files.length} images into "${fileName}".${targetNote}`);
+      const name = pictures.length === 1 ? `${pictures[0].file.name.replace(/\.[^.]+$/, "") || "image"}.pdf` : "images.pdf";
+      downloadBlob(bytes, name);
+      setSuccess(fill(labels.saved, { name: `"${name}"`, count: pictures.length, size: formatSize(bytes.length) }) + note);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "An unexpected error occurred while converting images.";
-      setErrorMessage(message);
+      setError(err instanceof Error ? err.message : "The PDF couldn't be made. Try fewer pictures at once.");
     } finally {
-      setIsConverting(false);
-      setProgressText("");
+      setBusy(null);
     }
   };
 
-  const currentMeta = imageMetas[previewIndex];
+  const choice = <K extends keyof PicturePage>(key: K, title: string, options: [PicturePage[K], string][], disabled = false) => (
+    <div role="group" aria-label={title} className="space-y-1.5">
+      <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{title}</p>
+      <div className="flex gap-1.5">
+        {options.map(([value, label]) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={layout[key] === value}
+            disabled={disabled || busy !== null}
+            onClick={() => {
+              setLayout((prev) => ({ ...prev, [key]: value }));
+              setSuccess(null);
+            }}
+            className={`min-h-10 flex-1 rounded-lg border px-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
+              layout[key] === value
+                ? "border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
-  const getPreviewAspectRatio = () => {
-    if (pageSize === "fit" && currentMeta) {
-      return `${currentMeta.width} / ${currentMeta.height}`;
-    }
-    return orientation === "portrait" ? "595 / 842" : "842 / 595";
-  };
-
-  const getPaddingClass = () => {
-    if (margin === 0) return "p-0";
-    if (margin === 20) return "p-3 sm:p-4";
-    return "p-6 sm:p-8";
-  };
+  const iconButton = "flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-white";
 
   return (
     <ToolLayout toolId="imagesToPdf"
       title="Convert Images to PDF — JPG, PNG & WebP to PDF"
-      description="Combine JPG, PNG, and WebP photos into a clean PDF document with live sheet preview, custom A4 or Fit-to-Image sizing, and zero-margin options."
+      description="Combine JPG, PNG, WebP and HEIC pictures into one PDF. Put them in order, pick A4 or picture-sized pages, and see every page before you save."
       faqs={[
         {
           question: "How do I combine multiple JPG or PNG images into one PDF?",
-          answer: `Drop all your images into the upload box, reorder them using the sequence arrows, choose your preferred page size (${t.toolUi.imagesToPdf.standardA4} or ${t.toolUi.imagesToPdf.fitImage}) and orientation, and click 'Convert Images to PDF'.`,
+          answer: `Drop all your images into the upload box, drag them into order, choose your page size (${labels.standardA4} or ${labels.fitImage}) and orientation, and click '${labels.convertBtn}'.`,
         },
         {
           question: "Can I create a borderless PDF with no white margins?",
           answer:
-            "Yes. Set Page Margins to 'None (0)' or choose 'Fit Image Size' so every page in the exported PDF matches the exact pixel aspect ratio of your source photo.",
+            "Yes. Choose 'Fit Image Size' with margins set to 'None', and every page gets the same shape as its picture. On A4 pages, a picture with a different shape than the paper leaves white space on two sides, because pictures are never cropped.",
+        },
+        {
+          question: "Do my photos lose quality?",
+          answer:
+            "JPG files go into the PDF exactly as they are, and PNG files keep every pixel. HEIC and WebP photos are saved as high-quality JPG first, because PDF files can't hold those formats.",
         },
         {
           question: "Are my personal ID photos or passport scans uploaded anywhere?",
@@ -299,262 +243,130 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
     >
       <div className="space-y-6">
         {presetTarget && (
-          <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
-            <div className="flex items-center gap-2 font-semibold">
-              <Target className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-              <span>Preset Active: PDF File Size Under {presetTarget} KB</span>
-            </div>
-            <span className="font-mono text-[11px] uppercase font-bold">Auto-Tuned</span>
+          <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+            <Target className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+            <span>Preset Active: PDF File Size Under {presetTarget} KB</span>
           </div>
         )}
 
-        <FileDropzone
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-          multiple={true}
-          onFilesSelected={handleFilesSelected}
-        />
+        <FileDropzone accept={PICTURE_ACCEPT} multiple onFilesSelected={addFiles} />
 
-        {heicConverting > 0 && (
-          <div role="status" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <Loader2 className="h-4 w-4 animate-spin text-rose-600" aria-hidden="true" />
-            <span>Converting {heicConverting} iPhone HEIC photo(s) to JPG…</span>
-          </div>
-        )}
-
-        {files.length > 0 && (
-          <div className="space-y-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
-            {/* Conversion Settings Toolbar */}
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                <Settings2 className="h-4 w-4 text-rose-600" />
-                <span>PDF Document Settings</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                <div className="space-y-1.5">
-                  <label className="text-slate-600 dark:text-slate-400 font-semibold">Page Sizing</label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setPageSize("A4")}
-                      className={`rounded-lg py-1.5 px-3 font-semibold transition-colors ${
-                        pageSize === "A4"
-                          ? "border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {language === "AR" ? "A4 قياسي" : language === "FR" ? "A4 standard" : language === "ES" ? "A4 estándar" : language === "RU" ? "Стандартный A4" : "Standard A4"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPageSize("fit")}
-                      className={`rounded-lg py-1.5 px-3 font-semibold transition-colors ${
-                        pageSize === "fit"
-                          ? "border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {language === "AR" ? "حسب حجم الصورة" : language === "FR" ? "Ajuster à l'image" : language === "ES" ? "Ajustar a imagen" : language === "RU" ? "По размеру фото" : "Fit Image Size"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-slate-600 dark:text-slate-400 font-semibold">{language === "AR" ? "الاتجاه" : language === "FR" ? "Orientation" : language === "ES" ? "Orientación" : language === "RU" ? "Ориентация" : "Orientation"}</label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      disabled={pageSize === "fit"}
-                      onClick={() => setOrientation("portrait")}
-                      className={`rounded-lg py-1.5 px-3 font-semibold transition-colors disabled:opacity-40 ${
-                        orientation === "portrait"
-                          ? "border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {language === "AR" ? "عمودي" : language === "FR" ? "Portrait" : language === "ES" ? "Vertical" : language === "RU" ? "Портретная" : "Portrait"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pageSize === "fit"}
-                      onClick={() => setOrientation("landscape")}
-                      className={`rounded-lg py-1.5 px-3 font-semibold transition-colors disabled:opacity-40 ${
-                        orientation === "landscape"
-                          ? "border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {language === "AR" ? "أفقي" : language === "FR" ? "Paysage" : language === "ES" ? "Horizontal" : language === "RU" ? "Альбомная" : "Landscape"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-slate-600 dark:text-slate-400 font-semibold">Page Margins</label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {[
-                      { label: "None (0)", val: 0 },
-                      { label: "Small (20)", val: 20 },
-                      { label: "Big (40)", val: 40 },
-                    ].map((m) => (
-                      <button
-                        key={m.val}
-                        type="button"
-                        onClick={() => setMargin(m.val)}
-                        className={`rounded-lg py-1.5 px-2 font-semibold transition-colors ${
-                          margin === m.val
-                            ? "border border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                            : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+        {pictures.length > 0 && (
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900">
+              {choice("pageSize", labels.pageSize, [["A4", labels.standardA4], ["fit", labels.fitImage]])}
+              {choice("orientation", labels.orientation, [["auto", labels.auto], ["portrait", labels.portrait], ["landscape", labels.landscape]], layout.pageSize === "fit")}
+              {choice("margin", labels.margins, [[0, labels.none], [20, labels.small], [40, labels.large]])}
             </div>
 
-            {/* LIVE DOCUMENT PREVIEW SECTION */}
-            {currentMeta && (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <Eye className="h-4 w-4 text-rose-600" />
-                    <span>Live Document Sheet Preview</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={previewIndex === 0}
-                      onClick={() => setPreviewIndex((prev) => Math.max(0, prev - 1))}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
-                      title="Previous Page"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-                      Page {previewIndex + 1} of {files.length}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={previewIndex === files.length - 1}
-                      onClick={() =>
-                        setPreviewIndex((prev) => Math.min(files.length - 1, prev + 1))
-                      }
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
-                      title="Next Page"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="relative flex min-h-[360px] sm:min-h-[420px] items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-950 p-4 overflow-hidden">
-                  <div
-                    style={{
-                      aspectRatio: getPreviewAspectRatio(),
-                      maxHeight: "380px",
-                      maxWidth: "100%",
-                    }}
-                    className={`relative mx-auto flex items-center justify-center bg-white shadow-xl border border-slate-200 transition-all duration-300 overflow-hidden ${getPaddingClass()}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={currentMeta.url}
-                      alt={`Preview page ${previewIndex + 1}`}
-                      className="h-full w-full object-contain transition-all duration-200"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 font-mono">
-                  <span>
-                    Current Sheet:{" "}
-                    {pageSize === "fit" ? "Fit to Image" : `A4 ${orientation.toUpperCase()}`}
-                  </span>
-                  <span>
-                    Margin: {margin === 0 ? "Full Bleed (None)" : `${margin}pt`}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  Image Sequence ({files.length})
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Use arrows to reorder pages before compiling.
-                </p>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">{labels.preview} ({pictures.length})</h2>
+                {pictures.length > 1 && <p className="text-xs text-slate-500 dark:text-slate-400">{labels.order}</p>}
               </div>
-
               <button
                 type="button"
-                onClick={handleClearAll}
-                disabled={isConverting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+                onClick={clearAll}
+                disabled={busy !== null}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{t.common.clearAll}</span>
+                {t.common.clearAll}
               </button>
             </div>
 
-            <FileListPreview
-              files={files}
-              onRemove={handleRemoveFile}
-              onMoveUp={handleMoveUp}
-              onMoveDown={handleMoveDown}
-            />
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {pictures.map((picture, i) => {
+                const { page, x, y, width, height } = placePicture(picture.width, picture.height, layout);
+                const wide = page[0] > page[1];
+                return (
+                  <li
+                    key={picture.id}
+                    data-testid="sheet"
+                    draggable={busy === null && pictures.length > 1}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setDrag({ from: i, over: i });
+                    }}
+                    onDragOver={(e) => {
+                      if (!drag) return;
+                      e.preventDefault();
+                      if (drag.over !== i) setDrag({ ...drag, over: i });
+                    }}
+                    onDrop={(e) => {
+                      if (!drag) return;
+                      e.preventDefault();
+                      move(drag.from, i);
+                      setDrag(null);
+                    }}
+                    onDragEnd={() => setDrag(null)}
+                    className={`rounded-xl border bg-white p-2 dark:bg-slate-900 ${pictures.length > 1 ? "cursor-grab" : ""} ${drag?.from === i ? "opacity-40" : ""} ${
+                      drag && drag.over === i && drag.from !== i ? "border-rose-500 ring-2 ring-rose-500/30" : "border-slate-200 dark:border-slate-800"
+                    }`}
+                  >
+                    <div className="flex aspect-square items-center justify-center rounded-lg bg-slate-100 p-2 dark:bg-slate-950">
+                      <div className={`relative border border-slate-200 bg-white shadow ${wide ? "w-full" : "h-full"}`} style={{ aspectRatio: `${page[0]} / ${page[1]}` }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device */}
+                        <img
+                          src={picture.url}
+                          alt={fill(labels.pageOf, { n: i + 1, total: pictures.length })}
+                          draggable={false}
+                          decoding="async"
+                          className="absolute"
+                          style={{ left: `${(x / page[0]) * 100}%`, top: `${(y / page[1]) * 100}%`, width: `${(width / page[0]) * 100}%`, height: `${(height / page[1]) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                    <p className="mt-1.5 truncate px-1 text-xs text-slate-600 dark:text-slate-300" title={picture.file.name}>
+                      <span className="font-bold tabular-nums text-slate-900 dark:text-white">{i + 1}.</span> {picture.file.name}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      {pictures.length > 1 && (
+                        <div className="flex">
+                          <button type="button" disabled={busy !== null || i === 0} onClick={() => move(i, i - 1)} aria-label={t.toolUi.scan.earlier} title={t.toolUi.scan.earlier} className={iconButton}>
+                            <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+                          </button>
+                          <button type="button" disabled={busy !== null || i === pictures.length - 1} onClick={() => move(i, i + 1)} aria-label={t.toolUi.scan.later} title={t.toolUi.scan.later} className={iconButton}>
+                            <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                          </button>
+                        </div>
+                      )}
+                      <button type="button" disabled={busy !== null} onClick={() => remove(picture)} aria-label={`${t.common.remove}: ${picture.file.name}`} title={t.common.remove} className={`${iconButton} ms-auto hover:text-red-600`}>
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
 
-            {errorMessage && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
+        {error && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <span className="min-w-0 break-words">{error}</span>
+          </div>
+        )}
+        {warning && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>{warning}</span>
+          </div>
+        )}
+        {success && <ToolSuccessAlert message={success} />}
 
-            {warningMessage && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
-                <span>{warningMessage}</span>
-              </div>
-            )}
-
-            {successMessage && (
-              <ToolSuccessAlert message={successMessage} />
-            )}
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium" aria-live="polite">
-                {progressText ||
-                  `${files.length} ${files.length === 1 ? "page" : "pages"} ready to compile${presetTarget ? ` (target: under ${presetTarget} KB)` : ""}.`}
-              </span>
-
-              <button
-                type="button"
-                onClick={handleConvert}
-                disabled={files.length === 0 || isConverting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 disabled:cursor-not-allowed disabled:opacity-40 transition-all"
-              >
-                {isConverting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin text-white" />
-                    <span>{t.toolUi.imagesToPdf.converting}</span>
-                  </>
-                ) : (
-                  <>
-                    <Images className="h-4 w-4 text-white" />
-                    <span>{t.toolUi.imagesToPdf.convertBtn} ({files.length})</span>
-                  </>
-                )}
-              </button>
-            </div>
+        {(pictures.length > 0 || busy) && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={save}
+              disabled={busy !== null}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition-all hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}
+              <span aria-live="polite">{busy ?? `${labels.convertBtn} (${pictures.length})`}</span>
+            </button>
           </div>
         )}
       </div>

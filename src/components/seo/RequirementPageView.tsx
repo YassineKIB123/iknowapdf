@@ -176,6 +176,7 @@ export function RequirementPageView({ page }: { page: RequirementPage }) {
         <PseoToolRenderer
           toolType={page.primaryTool === "compress-pdf" ? "compress" : page.primaryTool}
           targetKb={page.primaryTargetKb}
+          minKb={page.specs.find((s) => s.tool === page.primaryTool && s.targetKb === page.primaryTargetKb)?.minKb}
         />
       </ToolLayout>
     </>

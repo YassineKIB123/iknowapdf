@@ -5,7 +5,7 @@ import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 import React, { useState, useEffect, useRef } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
-import { downloadBlob, loadPdfJs } from "@/lib/pdf/pdf-utils";
+import { downloadBlob, loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 import {
   ArrowLeft,
   ArrowRight,
@@ -88,7 +88,7 @@ export default function OrganizePdfPage() {
     try {
       const pdfjs = await loadPdfJs();
       const data = await picked.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+      pdf = await pdfjs.getDocument({ data, ...PDFJS_DOC_OPTIONS }).promise;
 
       for (let i = 1; i <= pdf.numPages; i++) {
         setProgressText(`Rendering page ${i} of ${pdf.numPages}...`);
@@ -179,9 +179,7 @@ export default function OrganizePdfPage() {
   /** Build a new PDF from the given source page indices, in that order. */
   const buildPdf = async (indices: number[]): Promise<Uint8Array> => {
     if (!file) throw new Error("No file loaded.");
-    const { PDFDocument } = await import("pdf-lib");
-    const bytes = await file.arrayBuffer();
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const { doc, bytes } = await openPdfForEditing(await file.arrayBuffer(), file.name);
     const { selectPdfPages } = await import("@/lib/pdf/pdf-page-selection");
     return selectPdfPages([{ bytes, doc, indices }]);
   };
@@ -252,7 +250,7 @@ export default function OrganizePdfPage() {
         {
           question: "Do reordered pages lose quality, links or text?",
           answer:
-            "No. Pages are copied as they are, so text stays selectable and images are not re-compressed. Bookmarks are not kept in the new file, and fillable form fields may stop working.",
+            "No. Pages are copied as they are, so text stays selectable and images are not re-compressed. Bookmarks, links and form fields on the pages you keep stay in the new file.",
         },
       ]}
     >
