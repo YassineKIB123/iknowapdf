@@ -8,7 +8,7 @@ export const cluster1Articles = [
     category: "security",
     tags: ["Sanitize PDF", "Document Security", "Legal Tech", "Privacy", "Metadata"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sanitize",
@@ -117,7 +117,7 @@ endobj`
           ["Black box drawn over text", "No", "No", "Yes (including the 'hidden' text)", "No"],
           ["Print to PDF", "Partly (adds its own producer info)", "Yes", "Often, but may rasterize", "No"],
           ["Cloud converter", "Usually", "Usually", "Depends on vendor", "Yes (uploaded to a server)"],
-          ["iKnowAPDF Sanitizer (in-browser)", "Yes (document-level fields)", "Yes (pages copied into a new file)", "Yes", "No"]
+          ["iKnowAPDF Sanitizer (in-browser)", "Yes (document-level fields)", "Yes (the file is written anew)", "Yes", "No"]
         ]
       },
       {
@@ -141,7 +141,7 @@ endobj`
           },
           {
             question: "Does stripping metadata affect searchable text?",
-            answer: "No. Page content, fonts, and selectable text are copied unchanged. Bookmarks are not carried over when the file is rebuilt."
+            answer: "No. Page content, fonts, selectable text, links and bookmarks stay as they are."
           }
         ]
       }
@@ -160,7 +160,7 @@ endobj`
     category: "security",
     tags: ["HIPAA", "Healthcare", "Compliance", "ePHI", "Data Privacy"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "compress",
@@ -226,7 +226,7 @@ endobj`
         items: [
           "Access Control (§ 164.312(a)(1)): The file stays on the workstation of the signed-in staff member instead of a third-party server.",
           "Audit Controls (§ 164.312(b)): Your existing endpoint monitoring still sees the file being opened and saved locally.",
-          "Integrity (§ 164.312(c)(1)): Merging and splitting copy pages without re-encoding them. Compression presets that rasterize pages reduce image quality, so check small print before sending.",
+          "Integrity (§ 164.312(c)(1)): Merging and splitting copy pages without re-encoding them. Compression makes pictures smaller, so check scanned pages for small print before sending.",
           "Transmission Security (§ 164.312(e)(1)): The document is not transmitted while it is being processed. How you send the finished file (email, portal) still needs to follow your usual safeguards."
         ]
       },
@@ -274,7 +274,7 @@ endobj`
           },
           {
             question: "Does compressing a medical PDF make small lab values harder to read?",
-            answer: "It can. The Recommended and Extreme presets re-render each page as a JPEG image, which lowers sharpness and makes text non-selectable. For text-heavy reports, try Lossless / High Quality first and always check the output before sending."
+            answer: "Text that is real text stays sharp, because the presets only make pictures smaller. A scanned page is one big picture, though, so small print on it can get softer. For scanned lab reports, try Lossless / High Quality first and always check the output before sending."
           }
         ]
       }
@@ -293,7 +293,7 @@ endobj`
     category: "security",
     tags: ["Revision History", "PDF Forensics", "Contract Security", "Sanitization", "XRef"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-10-25",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sanitize",
@@ -395,7 +395,7 @@ startxref
           },
           {
             question: "Why do cropped PDF pages sometimes still contain the cropped-out content?",
-            answer: "Cropping usually only changes the visible /CropBox while the full page content stays in the file. To remove content, edit or white it out in the [PDF Editor](/tools/edit-pdf), which flattens the edited page into an image on export."
+            answer: "Cropping usually only changes the visible /CropBox while the full page content stays in the file. To remove content, delete it or white it out in the [PDF Editor](/tools/edit-pdf), which takes it out of the page."
           },
           {
             question: "Does rewriting the file change its size?",
@@ -418,15 +418,15 @@ startxref
     category: "security",
     tags: ["Redaction", "PII Protection", "Privacy", "Security"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-10-25",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "edit",
-      title: "Edit, White Out & Flatten PDF Pages",
-      description: "Delete text in place or cover areas with whiteout. Edited pages are exported as flattened images without the original text.",
+      title: "Edit & White Out PDF Text",
+      description: "Delete text in place or cover areas with whiteout. The words are taken out of the page, not just hidden.",
       buttonText: "Open PDF Editor",
       href: "/tools/edit-pdf",
-      highlightText: "Edited pages are flattened"
+      highlightText: "Removes the text itself"
     },
     blocks: [
       {
@@ -469,7 +469,7 @@ ET
       },
       {
         type: "paragraph",
-        text: "When you edit a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the edited page is re-drawn on a canvas at 2.5x scale with the original text hidden, and that page is replaced by a flattened image when you export. The exported page therefore contains no text operators for the words you removed. The trade-off: text on that page is no longer selectable or searchable."
+        text: "When you delete a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the text operators that drew those words are taken out of the page's content. Parts of pictures under a whiteout box, such as a scanned page, are erased too. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the editor names the page after saving."
       },
       {
         type: "step",
@@ -498,11 +498,11 @@ ET
         items: [
           {
             question: "Can someone copy text that I deleted in the iKnowAPDF Editor?",
-            answer: "Not from the edited page: after you apply changes, that page is exported as a flattened image without the old text stream. Always run the copy test on the final file to confirm."
+            answer: "No. The deleted words are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
           },
           {
             question: "What if my PDF has 50 pages and I only redact page 3?",
-            answer: "Untouched pages are copied as normal vector pages; only the pages you edited are flattened into images."
+            answer: "Only the parts you change are rewritten. All other text in the file stays real, selectable text."
           },
           {
             question: "Should I also sanitize metadata after redacting?",

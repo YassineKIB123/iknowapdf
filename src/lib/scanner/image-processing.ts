@@ -44,229 +44,129 @@ export function detectDocumentCorners(image: HTMLImageElement): Point[] {
   }
 }
 
-/**
- * Performs a 4-point perspective transformation on an image to flatten a quadrilateral into a rectangular canvas.
- * Uses an inline Web Worker when available so heavy pixel interpolation never blocks the main UI thread.
- */
-export async function warpPerspective(
-  image: HTMLImageElement,
-  corners: Point[]
-): Promise<HTMLCanvasElement> {
-  const [p0, p1, p2, p3] = corners;
+/** Longest side of a scanned page: about 200 pixels per inch on A4. */
+const MAX_PAGE_SIDE = 2400;
 
-  const dist = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
-
-  const widthTop = dist(p0, p1);
-  const widthBottom = dist(p3, p2);
-  const targetWidth = Math.round(Math.max(widthTop, widthBottom));
-
-  const heightLeft = dist(p0, p3);
-  const heightRight = dist(p1, p2);
-  const targetHeight = Math.round(Math.max(heightLeft, heightRight));
-
-  const MAX_DIM = 2200;
-  let scale = 1;
-  if (targetWidth > MAX_DIM || targetHeight > MAX_DIM) {
-    scale = MAX_DIM / Math.max(targetWidth, targetHeight);
-  }
-
-  const outW = Math.max(120, Math.round(targetWidth * scale));
-  const outH = Math.max(120, Math.round(targetHeight * scale));
-
-  const srcCanvas = document.createElement("canvas");
-  srcCanvas.width = image.naturalWidth;
-  srcCanvas.height = image.naturalHeight;
-  const srcCtx = srcCanvas.getContext("2d");
-  if (!srcCtx) throw new Error("Could not initialize source canvas context.");
-
-  srcCtx.drawImage(image, 0, 0);
-  const srcData = srcCtx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
-  const srcW = srcCanvas.width;
-  const srcH = srcCanvas.height;
-
-  const outCanvas = document.createElement("canvas");
-  outCanvas.width = outW;
-  outCanvas.height = outH;
-  const outCtx = outCanvas.getContext("2d");
-  if (!outCtx) throw new Error("Could not initialize destination canvas context.");
-
-  // Heckbert Projective Mapping Coefficients
-  const dx1 = p1.x - p2.x;
-  const dx2 = p3.x - p2.x;
-  const sx = p0.x - p1.x + p2.x - p3.x;
-
-  const dy1 = p1.y - p2.y;
-  const dy2 = p3.y - p2.y;
-  const sy = p0.y - p1.y + p2.y - p3.y;
-
-  let a31 = 0;
-  let a32 = 0;
-  const det = dx1 * dy2 - dx2 * dy1;
-  if (Math.abs(det) > 1e-7) {
-    a31 = (sx * dy2 - sy * dx2) / det;
-    a32 = (dx1 * sy - dy1 * sx) / det;
-  }
-
-  const a11 = p1.x - p0.x + a31 * p1.x;
-  const a12 = p3.x - p0.x + a32 * p3.x;
-  const a13 = p0.x;
-
-  const a21 = p1.y - p0.y + a31 * p1.y;
-  const a22 = p3.y - p0.y + a32 * p3.y;
-  const a23 = p0.y;
-
-  // Offload pixel interpolation to a Web Worker if supported
-  if (typeof window !== "undefined" && typeof Worker !== "undefined") {
-    try {
-      const workerCode = `
-        self.onmessage = function(e) {
-          const { srcBuffer, srcW, srcH, outW, outH, coeffs } = e.data;
-          const { a11, a12, a13, a21, a22, a23, a31, a32 } = coeffs;
-          const srcPixels = new Uint32Array(srcBuffer);
-          const outBuffer = new ArrayBuffer(outW * outH * 4);
-          const outPixels = new Uint32Array(outBuffer);
-
-          for (let y = 0; y < outH; y++) {
-            const t = y / outH;
-            const rowOffset = y * outW;
-            for (let x = 0; x < outW; x++) {
-              const s = x / outW;
-              const denom = a31 * s + a32 * t + 1;
-              const srcX = (a11 * s + a12 * t + a13) / denom;
-              const srcY = (a21 * s + a22 * t + a23) / denom;
-
-              if (srcX >= 0 && srcX < srcW - 1 && srcY >= 0 && srcY < srcH - 1) {
-                const ix = srcX | 0;
-                const iy = srcY | 0;
-                const fx = srcX - ix;
-                const fy = srcY - iy;
-
-                const idx00 = iy * srcW + ix;
-                const idx10 = idx00 + 1;
-                const idx01 = idx00 + srcW;
-                const idx11 = idx01 + 1;
-
-                const c00 = srcPixels[idx00];
-                const c10 = srcPixels[idx10];
-                const c01 = srcPixels[idx01];
-                const c11 = srcPixels[idx11];
-
-                const r00 = c00 & 0xff, g00 = (c00 >> 8) & 0xff, b00 = (c00 >> 16) & 0xff;
-                const r10 = c10 & 0xff, g10 = (c10 >> 8) & 0xff, b10 = (c10 >> 16) & 0xff;
-                const r01 = c01 & 0xff, g01 = (c01 >> 8) & 0xff, b01 = (c01 >> 16) & 0xff;
-                const r11 = c11 & 0xff, g11 = (c11 >> 8) & 0xff, b11 = (c11 >> 16) & 0xff;
-
-                const w00 = (1 - fx) * (1 - fy);
-                const w10 = fx * (1 - fy);
-                const w01 = (1 - fx) * fy;
-                const w11 = fx * fy;
-
-                const r = (r00 * w00 + r10 * w10 + r01 * w01 + r11 * w11 + 0.5) | 0;
-                const g = (g00 * w00 + g10 * w10 + g01 * w01 + g11 * w11 + 0.5) | 0;
-                const b = (b00 * w00 + b10 * w10 + b01 * w01 + b11 * w11 + 0.5) | 0;
-
-                outPixels[rowOffset + x] = (255 << 24) | (b << 16) | (g << 8) | r;
-              } else {
-                outPixels[rowOffset + x] = (255 << 24) | (255 << 16) | (255 << 8) | 255;
-              }
-            }
-          }
-          self.postMessage({ outBuffer }, [outBuffer]);
-        };
-      `;
-
-      const blob = new Blob([workerCode], { type: "application/javascript" });
-      const workerUrl = URL.createObjectURL(blob);
-      const outBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-        const worker = new Worker(workerUrl);
-        worker.onmessage = (e) => {
-          worker.terminate();
-          URL.revokeObjectURL(workerUrl);
-          resolve(e.data.outBuffer);
-        };
-        worker.onerror = (err) => {
-          worker.terminate();
-          URL.revokeObjectURL(workerUrl);
-          reject(err);
-        };
-        const workerSrcBuffer = srcData.data.buffer.slice(0);
-        worker.postMessage(
-          {
-            srcBuffer: workerSrcBuffer,
-            srcW,
-            srcH,
-            outW,
-            outH,
-            coeffs: { a11, a12, a13, a21, a22, a23, a31, a32 },
-          },
-          [workerSrcBuffer]
-        );
-      });
-
-      const outData = new ImageData(new Uint8ClampedArray(outBuffer), outW, outH);
-      outCtx.putImageData(outData, 0, 0);
-      return outCanvas;
-    } catch {
-      // Fallback to synchronous main-thread loop if inline Worker is blocked by CSP
-    }
-  }
-
-  const srcPixels = new Uint32Array(srcData.data.buffer);
-  const outData = outCtx.createImageData(outW, outH);
-  const outPixels = new Uint32Array(outData.data.buffer);
-
+/** Fills `out` with the page that lies between four corners of `src`. Runs in a worker, so it can't use anything outside itself. */
+function flattenPixels(src: Uint32Array, srcW: number, srcH: number, outW: number, outH: number, m: number[]): Uint32Array {
+  const out = new Uint32Array(outW * outH);
+  const [a11, a12, a13, a21, a22, a23, a31, a32] = m;
   for (let y = 0; y < outH; y++) {
-    const t = y / outH;
-    const rowOffset = y * outW;
-
+    const t = (y + 0.5) / outH;
     for (let x = 0; x < outW; x++) {
-      const s = x / outW;
-      const denom = a31 * s + a32 * t + 1;
-      const srcX = (a11 * s + a12 * t + a13) / denom;
-      const srcY = (a21 * s + a22 * t + a23) / denom;
-
-      if (srcX >= 0 && srcX < srcW - 1 && srcY >= 0 && srcY < srcH - 1) {
-        const ix = Math.floor(srcX);
-        const iy = Math.floor(srcY);
-        const fx = srcX - ix;
-        const fy = srcY - iy;
-
-        const idx00 = iy * srcW + ix;
-        const idx10 = idx00 + 1;
-        const idx01 = idx00 + srcW;
-        const idx11 = idx01 + 1;
-
-        const c00 = srcPixels[idx00];
-        const c10 = srcPixels[idx10];
-        const c01 = srcPixels[idx01];
-        const c11 = srcPixels[idx11];
-
-        const r00 = c00 & 0xff, g00 = (c00 >> 8) & 0xff, b00 = (c00 >> 16) & 0xff;
-        const r10 = c10 & 0xff, g10 = (c10 >> 8) & 0xff, b10 = (c10 >> 16) & 0xff;
-        const r01 = c01 & 0xff, g01 = (c01 >> 8) & 0xff, b01 = (c01 >> 16) & 0xff;
-        const r11 = c11 & 0xff, g11 = (c11 >> 8) & 0xff, b11 = (c11 >> 16) & 0xff;
-
-        const w00 = (1 - fx) * (1 - fy);
-        const w10 = fx * (1 - fy);
-        const w01 = (1 - fx) * fy;
-        const w11 = fx * fy;
-
-        const r = Math.round(r00 * w00 + r10 * w10 + r01 * w01 + r11 * w11);
-        const g = Math.round(g00 * w00 + g10 * w10 + g01 * w01 + g11 * w11);
-        const b = Math.round(b00 * w00 + b10 * w10 + b01 * w01 + b11 * w11);
-
-        outPixels[rowOffset + x] = (255 << 24) | (b << 16) | (g << 8) | r;
-      } else {
-        outPixels[rowOffset + x] = (255 << 24) | (255 << 16) | (255 << 8) | 255;
-      }
+      const s = (x + 0.5) / outW;
+      const d = a31 * s + a32 * t + 1;
+      const sx = Math.max(0, Math.min(srcW - 1.001, (a11 * s + a12 * t + a13) / d - 0.5));
+      const sy = Math.max(0, Math.min(srcH - 1.001, (a21 * s + a22 * t + a23) / d - 0.5));
+      const ix = sx | 0;
+      const iy = sy | 0;
+      const fx = sx - ix;
+      const fy = sy - iy;
+      const i = iy * srcW + ix;
+      const c0 = src[i];
+      const c1 = src[i + 1];
+      const c2 = src[i + srcW];
+      const c3 = src[i + srcW + 1];
+      const w0 = (1 - fx) * (1 - fy);
+      const w1 = fx * (1 - fy);
+      const w2 = (1 - fx) * fy;
+      const w3 = fx * fy;
+      let color = 0xff000000;
+      for (let shift = 0; shift < 24; shift += 8)
+        color |= ((((c0 >> shift) & 255) * w0 + ((c1 >> shift) & 255) * w1 + ((c2 >> shift) & 255) * w2 + ((c3 >> shift) & 255) * w3 + 0.5) | 0) << shift;
+      out[y * outW + x] = color;
     }
   }
-
-  outCtx.putImageData(outData, 0, 0);
-  return outCanvas;
+  return out;
 }
 
-export function cloneCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+function flattenInWorker(src: Uint32Array, ...rest: [number, number, number, number, number[]]): Promise<Uint32Array> {
+  return new Promise((resolve, reject) => {
+    const code = `const run = ${flattenPixels.toString()}; self.onmessage = (e) => { const out = run(...e.data); self.postMessage(out, [out.buffer]); };`;
+    const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+    const worker = new Worker(url);
+    const done = () => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
+    worker.onmessage = (e) => {
+      done();
+      resolve(e.data);
+    };
+    worker.onerror = (e) => {
+      done();
+      reject(e);
+    };
+    worker.postMessage([src, ...rest]);
+  });
+}
+
+/** Straightens the page between four corners (in pixels: top left, top right, bottom right, bottom left). */
+export async function warpPerspective(image: HTMLImageElement, corners: Point[]): Promise<HTMLCanvasElement> {
+  const dist = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
+  const wide = Math.max(dist(corners[0], corners[1]), dist(corners[3], corners[2]));
+  const tall = Math.max(dist(corners[0], corners[3]), dist(corners[1], corners[2]));
+  const scale = Math.min(1, MAX_PAGE_SIDE / Math.max(wide, tall));
+  const outW = Math.max(120, Math.round(wide * scale));
+  const outH = Math.max(120, Math.round(tall * scale));
+
+  // Large photos are first made smaller by the browser: skipping pixels would make thin letters break up.
+  const shrink = scale < 0.8 ? scale * 1.2 : 1;
+  const source = document.createElement("canvas");
+  source.width = Math.round(image.naturalWidth * shrink);
+  source.height = Math.round(image.naturalHeight * shrink);
+  const context = source.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Your browser couldn't create an image canvas.");
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, source.width, source.height);
+  const pixels = new Uint32Array(context.getImageData(0, 0, source.width, source.height).data.buffer);
+  const [p0, p1, p2, p3] = corners.map((c) => ({ x: (c.x * source.width) / image.naturalWidth, y: (c.y * source.height) / image.naturalHeight }));
+
+  // Projective mapping from the unit square to the four corners (Heckbert).
+  const [dx1, dx2, sx] = [p1.x - p2.x, p3.x - p2.x, p0.x - p1.x + p2.x - p3.x];
+  const [dy1, dy2, sy] = [p1.y - p2.y, p3.y - p2.y, p0.y - p1.y + p2.y - p3.y];
+  const det = dx1 * dy2 - dx2 * dy1;
+  const a31 = Math.abs(det) > 1e-7 ? (sx * dy2 - sy * dx2) / det : 0;
+  const a32 = Math.abs(det) > 1e-7 ? (dx1 * sy - dy1 * sx) / det : 0;
+  const matrix = [p1.x - p0.x + a31 * p1.x, p3.x - p0.x + a32 * p3.x, p0.x, p1.y - p0.y + a31 * p1.y, p3.y - p0.y + a32 * p3.y, p0.y, a31, a32];
+
+  const { width, height } = source;
+  source.width = source.height = 0;
+  let out: Uint32Array;
+  try {
+    out = await flattenInWorker(pixels, width, height, outW, outH, matrix);
+  } catch {
+    out = flattenPixels(pixels, width, height, outW, outH, matrix);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(out.buffer as ArrayBuffer), outW, outH), 0, 0);
+  return canvas;
+}
+
+/** True when most of the picture is light paper without much color, however dim the photo is. */
+export function looksLikePaper(page: HTMLCanvasElement): boolean {
+  const side = 64;
+  const small = document.createElement("canvas");
+  small.width = small.height = side;
+  const context = small.getContext("2d", { willReadFrequently: true });
+  if (!context) return true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(page, 0, 0, side, side);
+  const { data } = context.getImageData(0, 0, side, side);
+  const light: number[] = [];
+  const plain: boolean[] = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const high = Math.max(data[i], data[i + 1], data[i + 2]);
+    light.push(high);
+    plain.push(high - Math.min(data[i], data[i + 1], data[i + 2]) < high * 0.35);
+  }
+  const bright = [...light].sort((a, b) => a - b)[Math.floor(light.length * 0.95)];
+  return light.filter((v, i) => plain[i] && v > bright * 0.45).length > light.length * 0.5;
+}
+
+function cloneCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   const target = document.createElement("canvas");
   target.width = source.width;
   target.height = source.height;

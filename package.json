@@ -18,15 +18,14 @@
     "pack:light": "python scripts/pack-light.py"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "clsx": "^2.1.1",
-    "docx": "^9.11.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.56.0",
-    "mammoth": "^1.13.0",
+    "marked": "^18.4.4",
     "next": "16.4.6",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
-    "pptxgenjs": "^4.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.0",

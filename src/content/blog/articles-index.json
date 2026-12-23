@@ -34,7 +34,7 @@
   {
     "slug": "pdf-compression-lossless-lossy-guide",
     "title": "The Complete Guide to PDF Compression: Lossless vs. Lossy Browser Optimization",
-    "description": "What makes PDFs large, how lossless object-stream packing differs from page rasterization, and which iKnowAPDF compression preset fits which document.",
+    "description": "What makes PDFs large, how lossless packing differs from making pictures smaller, and which iKnowAPDF compression preset fits which document.",
     "category": "compression",
     "publishedAt": "2026-10-25",
     "toolId": "compress"
@@ -61,7 +61,7 @@
     "description": "Why PDFs exported from AutoCAD or Revit can freeze tablets and viewers, and when flattening drawings into images is a sensible fix.",
     "category": "compression",
     "publishedAt": "2026-10-25",
-    "toolId": "compress"
+    "toolId": "pdfToImages"
   },
   {
     "slug": "digital-signature-vs-electronic-signature-pdf",

@@ -8,10 +8,12 @@ import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   splitPDF,
+  splitPDFIntoFiles,
   getPDFPageCount,
   parsePageRangeString,
   downloadBlob,
   loadPdfJs,
+  PDFJS_DOC_OPTIONS,
 } from "@/lib/pdf/pdf-utils";
 import {
   Scissors,
@@ -22,6 +24,8 @@ import {
   Layers,
   Check,
 } from "lucide-react";
+
+type SplitMode = "single" | "ranges" | "every";
 
 interface PageThumb {
   pageNumber: number;
@@ -34,6 +38,11 @@ export default function SplitPdfPage() {
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [rangeString, setRangeString] = useState<string>("");
   const [thumbs, setThumbs] = useState<PageThumb[]>([]);
+  const [mode, setMode] = useState<SplitMode>("single");
+  const [everyN, setEveryN] = useState(1);
+  const [progress, setProgress] = useState<string | null>(null);
+  /** Changes with every file, so thumbnails of a file that was replaced are thrown away. */
+  const loadId = useRef(0);
 
   const [isLoadingDoc, setIsLoadingDoc] = useState(false);
   const [isSplitting, setIsSplitting] = useState(false);
@@ -47,6 +56,7 @@ export default function SplitPdfPage() {
 
   useEffect(() => {
     return () => {
+      loadId.current = -1;
       thumbsRef.current.forEach((thumb) => URL.revokeObjectURL(thumb.url));
     };
   }, []);
@@ -60,6 +70,7 @@ export default function SplitPdfPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsLoadingDoc(true);
+    const current = ++loadId.current;
 
     try {
       const count = await getPDFPageCount(selected);
@@ -71,13 +82,12 @@ export default function SplitPdfPage() {
       loadPdfJs()
         .then(async (pdfjs) => {
           const buffer = await selected.arrayBuffer();
-          const pdf = await pdfjs.getDocument({ data: buffer, isEvalSupported: false }).promise;
-          const maxPreviewPages = Math.min(pdf.numPages, 40);
-          const list: PageThumb[] = [];
+          const pdf = await pdfjs.getDocument({ data: buffer, ...PDFJS_DOC_OPTIONS }).promise;
+          const urls: PageThumb[] = [];
           const canvas = document.createElement("canvas");
 
           try {
-            for (let i = 1; i <= maxPreviewPages; i++) {
+            for (let i = 1; i <= pdf.numPages && loadId.current === current; i++) {
               const page = await pdf.getPage(i);
               const viewport = page.getViewport({ scale: 0.35 });
               canvas.width = viewport.width;
@@ -88,12 +98,13 @@ export default function SplitPdfPage() {
                 const blob = await new Promise<Blob | null>((res) =>
                   canvas.toBlob((b) => res(b), "image/jpeg", 0.72)
                 );
-                if (blob) {
-                  list.push({ pageNumber: i, url: URL.createObjectURL(blob) });
+                if (blob && loadId.current === current) {
+                  urls.push({ pageNumber: i, url: URL.createObjectURL(blob) });
+                  // Show pages as they are ready instead of making long files wait.
+                  if (i <= 12 || i % 12 === 0 || i === pdf.numPages) setThumbs([...urls]);
                 }
               }
             }
-            setThumbs(list);
           } finally {
             canvas.width = 0;
             canvas.height = 0;
@@ -117,6 +128,7 @@ export default function SplitPdfPage() {
   };
 
   const handleClear = () => {
+    loadId.current++;
     thumbs.forEach((thumb) => URL.revokeObjectURL(thumb.url));
     setThumbs([]);
     setFile(null);
@@ -142,7 +154,11 @@ export default function SplitPdfPage() {
     if (!pageCount) return;
     const evens: number[] = [];
     for (let i = 2; i <= pageCount; i += 2) evens.push(i);
-    setRangeString(evens.length > 0 ? evens.join(", ") : "1");
+    if (evens.length === 0) {
+      setErrorMessage("This PDF has only one page, so there are no even pages.");
+      return;
+    }
+    setRangeString(evens.join(", "));
   };
 
   const handlePresetFirstPage = () => {
@@ -176,6 +192,48 @@ export default function SplitPdfPage() {
   const selectedSet = getSelectedSet();
   const extractedCount = selectedSet.size > 0 ? selectedSet.size : null;
 
+  /** Pages of each output file for the two ZIP modes. */
+  const getFileGroups = (): number[][] => {
+    if (!pageCount) return [];
+    if (mode === "ranges") {
+      return rangeString
+        .split(",")
+        .filter((part) => part.trim())
+        .map((part) => parsePageRangeString(part, pageCount));
+    }
+    const size = Math.max(1, Math.floor(everyN) || 1);
+    return Array.from({ length: Math.ceil(pageCount / size) }, (_, i) =>
+      Array.from({ length: Math.min(size, pageCount - i * size) }, (_, k) => i * size + k)
+    );
+  };
+  const fileCount = (() => {
+    try {
+      return getFileGroups().length;
+    } catch {
+      return 0;
+    }
+  })();
+
+  const tr = (en: string, fr: string, es: string, ru: string, ar: string) =>
+    ({ EN: en, FR: fr, ES: es, RU: ru, AR: ar })[language] ?? en;
+  const modes: { id: SplitMode; title: string; hint: string }[] = [
+    {
+      id: "single",
+      title: tr("One new PDF", "Un seul PDF", "Un solo PDF", "Один PDF", "ملف PDF واحد"),
+      hint: tr("Keep only the pages you pick", "Garder les pages choisies", "Conserva las páginas elegidas", "Только выбранные страницы", "الصفحات المختارة فقط"),
+    },
+    {
+      id: "ranges",
+      title: tr("One file per range", "Un fichier par plage", "Un archivo por rango", "Файл на каждый диапазон", "ملف لكل نطاق"),
+      hint: tr("1-3, 4-6 gives two PDFs", "1-3, 4-6 donne deux PDF", "1-3, 4-6 da dos PDF", "1-3, 4-6 даёт два PDF", "1-3, 4-6 يعطي ملفين"),
+    },
+    {
+      id: "every",
+      title: tr("Split every few pages", "Découper régulièrement", "Dividir cada pocas páginas", "Делить через равные части", "تقسيم كل عدة صفحات"),
+      hint: tr("Same number of pages per file", "Même nombre de pages par fichier", "Mismo número de páginas por archivo", "Поровну страниц в файле", "نفس عدد الصفحات لكل ملف"),
+    },
+  ];
+
   const handleSplit = async () => {
     if (!file || !pageCount) return;
 
@@ -184,12 +242,30 @@ export default function SplitPdfPage() {
     setSuccessMessage(null);
 
     try {
+      const baseName = file.name.replace(/\.pdf$/i, "");
+      if (mode !== "single") {
+        const groups = getFileGroups();
+        const parts = await splitPDFIntoFiles(file, groups, (now, total) => setProgress(`${now} / ${total}`));
+        const JSZip = (await import("jszip")).default;
+        const zip = new JSZip();
+        const digits = String(pageCount).length;
+        const pad = (n: number) => String(n).padStart(digits, "0");
+        parts.forEach((bytes, i) => {
+          const [first, last] = [groups[i][0] + 1, groups[i][groups[i].length - 1] + 1];
+          const pages = groups[i].length === 1 ? `page_${pad(first)}` : `pages_${pad(first)}-${pad(last)}`;
+          zip.file(`${mode === "ranges" ? `${i + 1}_` : ""}${baseName}_${pages}.pdf`, bytes);
+        });
+        const zipName = `${baseName}_split.zip`;
+        downloadBlob(await zip.generateAsync({ type: "blob" }), zipName, "application/zip");
+        setSuccessMessage(`Saved "${zipName}" with ${parts.length} PDF file${parts.length === 1 ? "" : "s"}.`);
+        return;
+      }
       const splitBytes = await splitPDF(file, rangeString);
-      const outputFilename = `split_${file.name.replace(/\.pdf$/i, "")}_${Date.now()}.pdf`;
+      const outputFilename = `${baseName}_pages.pdf`;
 
       downloadBlob(splitBytes, outputFilename);
       setSuccessMessage(
-        `Success! Downloaded "${outputFilename}" (${extractedCount ?? ""} pages).`
+        `Saved "${outputFilename}" with ${extractedCount ?? 0} page${extractedCount === 1 ? "" : "s"}.`
       );
     } catch (err: unknown) {
       const msg =
@@ -199,6 +275,7 @@ export default function SplitPdfPage() {
       setErrorMessage(msg);
     } finally {
       setIsSplitting(false);
+      setProgress(null);
     }
   };
 
@@ -245,6 +322,13 @@ export default function SplitPdfPage() {
           </div>
         )}
 
+        {!file && errorMessage && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         {file && pageCount !== null && (
           <div className="space-y-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
             <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -273,12 +357,57 @@ export default function SplitPdfPage() {
               </button>
             </div>
 
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {modes.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={mode === m.id}
+                  onClick={() => {
+                    setMode(m.id);
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`rounded-xl border p-3 text-left rtl:text-right transition-all ${
+                    mode === m.id
+                      ? "border-rose-500 bg-rose-50/60 ring-2 ring-rose-500/20 dark:border-rose-500 dark:bg-rose-950/40"
+                      : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
+                  }`}
+                >
+                  <span className="block text-sm font-bold text-slate-900 dark:text-white">{m.title}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{m.hint}</span>
+                </button>
+              ))}
+            </div>
+
+            {mode === "every" && (
+              <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <span>{tr("Pages per file", "Pages par fichier", "Páginas por archivo", "Страниц в файле", "عدد الصفحات لكل ملف")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={pageCount}
+                  value={everyN}
+                  onChange={(e) => {
+                    setEveryN(Math.max(1, Math.min(pageCount, Math.floor(Number(e.target.value)) || 1)));
+                    setSuccessMessage(null);
+                  }}
+                  className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-rose-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                />
+                <span className="font-mono text-xs text-rose-600 dark:text-rose-400">{fileCount} PDF</span>
+              </label>
+            )}
+
+            {mode !== "every" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   {t.toolUi.split.rangeTitle}
                 </label>
-                {extractedCount !== null && (
+                {mode === "ranges" && fileCount > 0 && (
+                  <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">{fileCount} PDF</span>
+                )}
+                {mode === "single" && extractedCount !== null && (
                   <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
                     {language === "AR" ? `سيتم استخراج ${extractedCount} من ${pageCount} صفحة` : `Will extract ${extractedCount} of ${pageCount} pages`}
                   </span>
@@ -335,9 +464,10 @@ export default function SplitPdfPage() {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Interactive Visual Page Picker */}
-            {thumbs.length > 0 && (
+            {mode === "single" && thumbs.length > 0 && (
               <div className="space-y-2.5 pt-2">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {language === "AR" ? "انقر على مصغرة أي صفحة لتحديدها أو استبعادها:" : "Click any page thumbnail to include or exclude it:"}
@@ -392,13 +522,13 @@ export default function SplitPdfPage() {
               <button
                 type="button"
                 onClick={handleSplit}
-                disabled={isSplitting || !rangeString.trim()}
+                disabled={isSplitting || (mode !== "every" && !rangeString.trim())}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 disabled:cursor-not-allowed disabled:opacity-40 transition-all"
               >
                 {isSplitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin text-white" />
-                    <span>{t.toolUi.split.extracting}</span>
+                    <span>{progress ?? t.toolUi.split.extracting}</span>
                   </>
                 ) : (
                   <>

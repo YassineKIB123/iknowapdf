@@ -4,12 +4,7 @@
  * language data from /tesseract/lang/4.0.0_best_int/. Nothing is sent to a server; the browser
  * caches the language data in IndexedDB after the first download.
  */
-import { loadPdfJs } from "@/lib/pdf/pdf-utils";
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
-import { isGarbledTextLayer } from "@/lib/pdf/text-quality";
-import { renderPdfRegion, textItemsToLines } from "@/lib/pdf/pdf-text";
-import { getPageGraphics } from "@/lib/pdf/pdf-page-graphics";
-import type { PdfBox } from "@/lib/pdf/pdf-page-graphics";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -35,10 +30,6 @@ export const MAX_OCR_LANGUAGES = 3;
 const MIN_LONG_SIDE = 1600;
 /** Larger images are scaled down to keep memory and time reasonable on phones. */
 const MAX_LONG_SIDE = 4200;
-/** PDF pages without a text layer are rendered at this scale (72 dpi x 3 = 216 dpi). */
-const PDF_RENDER_SCALE = 3;
-/** A PDF page whose text layer has at least this many letters/digits is read directly. */
-const MIN_TEXT_LAYER_CHARS = 25;
 
 interface TesseractBox {
   x0: number;
@@ -50,6 +41,8 @@ interface TesseractBox {
 interface TesseractLine {
   text?: string;
   bbox?: TesseractBox;
+  baseline?: TesseractBox;
+  words?: Array<{ text?: string; bbox?: TesseractBox }>;
   rowAttributes?: { rowHeight?: number };
 }
 
@@ -123,7 +116,7 @@ export interface OcrPageResult {
   text: string;
   /** "ocr" = recognized from pixels, "text-layer" = copied from the PDF's own text. */
   source: "ocr" | "text-layer" | "mixed";
-  /** Tesseract's mean word confidence (0-100); only for source "ocr". */
+  /** Tesseract's mean word confidence (0-100); not for source "text-layer". */
   confidence?: number;
 }
 
@@ -144,8 +137,15 @@ export function isPdfFile(file: File): boolean {
   return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 }
 
-function throwIfAborted(signal?: AbortSignal) {
-  if (signal?.aborted) throw new OcrCancelled();
+/** Settles with `work`, or right away when the user cancels: a stopped worker never answers. */
+function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new OcrCancelled());
+    if (signal.aborted) return stop();
+    signal.addEventListener("abort", stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
 }
 
 /** Starts a Tesseract worker for `languages`; `onLoad` gets 0-1 while the engine and language data load. */
@@ -176,24 +176,34 @@ export interface OcrLine {
   paragraph: number;
   /** Tesseract's row height (about 0.93 x the font size); steadier than the box height. */
   rowHeight?: number;
+  /** Where the letters stand, in the middle of the line. */
+  baseline?: number;
+  /** In reading order. */
+  words?: { text: string; x0: number; x1: number }[];
 }
 
 export interface OcrSession {
+  /** Lines with their positions, for tools that rebuild the layout of a page. */
   readLines: (canvas: HTMLCanvasElement) => Promise<{ lines: OcrLine[]; confidence: number }>;
-  terminate: () => Promise<void>;
+  readText: (canvas: HTMLCanvasElement) => Promise<{ text: string; confidence: number }>;
+  terminate: () => void;
 }
 
-/**
- * A reusable OCR worker that returns lines with their positions, for tools that rebuild a
- * document layout (PDF to Word). The engine loads on the first readLines() call.
- */
-export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void): OcrSession {
+/** A reusable OCR worker. The engine loads the first time something is read. */
+export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void, signal?: AbortSignal): OcrSession {
   let workerPromise: Promise<TesseractWorker> | null = null;
-  const getWorker = () => (workerPromise ??= startWorker(languages, onLoad));
+  const recognize = async (canvas: HTMLCanvasElement, output?: Record<string, boolean>) => {
+    workerPromise ??= startWorker(languages, onLoad);
+    const worker = await untilAborted(workerPromise, signal);
+    return (await untilAborted(worker.recognize(canvas, {}, output), signal)).data;
+  };
   return {
+    async readText(canvas) {
+      const data = await recognize(canvas);
+      return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
+    },
     async readLines(canvas) {
-      const w = await getWorker();
-      const { data } = await w.recognize(canvas, {}, { text: true, blocks: true });
+      const data = await recognize(canvas, { text: true, blocks: true });
       const lines: OcrLine[] = [];
       let paragraph = 0;
       for (const block of data.blocks || []) {
@@ -201,7 +211,13 @@ export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: n
           for (const line of para.lines || []) {
             // Tesseract wraps runs in invisible direction marks (LRM/RLM); Word doesn't need them.
             const text = (line.text || "").replace(/[\u200E\u200F\u202A-\u202E]/g, "").replace(/\s+/g, " ").trim();
-            if (text && line.bbox) lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight });
+            if (!text || !line.bbox) continue;
+            const words = (line.words || []).flatMap((word) => {
+              const own = (word.text || "").replace(/[\u200E\u200F\u202A-\u202E\s]/g, "");
+              return own && word.bbox ? [{ text: own, x0: word.bbox.x0, x1: word.bbox.x1 }] : [];
+            });
+            const baseline = line.baseline && (line.baseline.y0 + line.baseline.y1) / 2;
+            lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight, words, baseline: baseline && baseline > line.bbox.y0 && baseline < line.bbox.y1 + 4 ? baseline : undefined });
           }
           paragraph++;
         }
@@ -217,13 +233,8 @@ export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: n
       }
       return { lines, confidence: Math.round(data.confidence || 0) };
     },
-    async terminate() {
-      if (!workerPromise) return;
-      try {
-        await (await workerPromise).terminate();
-      } catch {
-        // Never started.
-      }
+    terminate() {
+      workerPromise?.then((worker) => worker.terminate()).catch(() => {}); // Rejected: it never started.
     },
   };
 }
@@ -266,20 +277,6 @@ async function imageFileToCanvas(file: File): Promise<HTMLCanvasElement> {
   }
 }
 
-/** Plain text of a PDF page's own text layer, line breaks kept. */
-function textFromContent(content: { items?: Array<{ str?: string; hasEOL?: boolean }> }): string {
-  let out = "";
-  for (const item of content.items || []) {
-    if (typeof item.str === "string") out += item.str;
-    if (item.hasEOL) out += "\n";
-  }
-  return tidyText(out);
-}
-
-function countWordChars(text: string): number {
-  return (text.match(/[\p{L}\p{N}]/gu) || []).length;
-}
-
 /** Trims trailing spaces, collapses 3+ blank lines and removes form feeds. */
 export function tidyText(text: string): string {
   return text
@@ -290,173 +287,53 @@ export function tidyText(text: string): string {
 }
 
 /**
- * Extracts text from images and PDFs. PDF pages that already contain selectable text are read
- * directly (exact and instant) unless `forceOcr` is set; every other page is rendered and OCR'd.
+ * Extracts text from images and PDFs. Selectable text in a PDF is read directly (exact and
+ * instant); scans, and with `forceOcr` every page, are read with OCR.
  */
 export async function extractText(files: File[], opts: OcrOptions): Promise<OcrFileResult[]> {
   const { languages, forceOcr, onProgress, signal } = opts;
   if (languages.length === 0) throw new Error("Choose at least one language.");
-
-  let worker: TesseractWorker | null = null;
-  let workerPromise: Promise<TesseractWorker> | null = null;
-
-  // Created lazily: a PDF that only has text-layer pages never downloads the engine.
-  const getWorker = (): Promise<TesseractWorker> => {
-    if (!workerPromise) {
-      workerPromise = (async () => {
-        const w = await startWorker(languages, (progress) => onProgress?.({ stage: "loading", progress }));
-        worker = w;
-        if (signal?.aborted) void w.terminate();
-        return w;
-      })();
-    }
-    return workerPromise;
-  };
-
-  // Abort = terminate the worker; the pending recognize() never settles, so race it.
-  let rejectAbort: ((e: Error) => void) | null = null;
-  const abortPromise = new Promise<never>((_, reject) => {
-    rejectAbort = reject;
-  });
-  abortPromise.catch(() => {});
-  const onAbort = () => {
-    void (worker as TesseractWorker | null)?.terminate();
-    rejectAbort?.(new OcrCancelled());
-  };
-  signal?.addEventListener("abort", onAbort);
-
-  const ocrCanvas = async (canvas: HTMLCanvasElement): Promise<{ text: string; confidence: number }> => {
-    const w = await Promise.race([getWorker(), abortPromise]);
-    throwIfAborted(signal);
-    const { data } = await Promise.race([w.recognize(canvas), abortPromise]);
-    return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
-  };
-
+  // A PDF that only has selectable text never downloads the engine.
+  const session = createOcrSession(languages, (progress) => onProgress?.({ stage: "loading", progress }), signal);
   const results: OcrFileResult[] = [];
   try {
     for (let f = 0; f < files.length; f++) {
-      throwIfAborted(signal);
       const file = files[f];
       const report = (page: number, pageCount: number, progress: number) =>
         onProgress?.({ stage: "reading", fileIndex: f, fileCount: files.length, page, pageCount, progress });
 
       if (isPdfFile(file)) {
-        const pdfjs = await loadPdfJs();
-        let pdf;
-        try {
-          pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-        } catch (e: unknown) {
-          const name = (e as { name?: string })?.name;
-          if (name === "PasswordException") {
-            throw new Error(`"${file.name}" is password-protected. Remove the password with Unlock PDF first.`);
-          }
-          throw new Error(`"${file.name}" couldn't be read as a PDF. The file may be damaged.`);
-        }
-        const pages: OcrPageResult[] = [];
-        try {
-          for (let p = 1; p <= pdf.numPages; p++) {
-            throwIfAborted(signal);
-            report(p, pdf.numPages, (p - 1) / pdf.numPages);
-            const page = await pdf.getPage(p);
-            try {
-              if (!forceOcr) {
-                const content = await page.getTextContent();
-                const layerText = textFromContent(content);
-                // A text layer from fonts without a Unicode map is gibberish: read the pixels instead.
-                if (countWordChars(layerText) >= MIN_TEXT_LAYER_CHARS && !isGarbledTextLayer(content.items || [])) {
-                  const vp = page.getViewport({ scale: 1 });
-                  let images: PdfBox[] = [];
-                  try {
-                    images = getPageGraphics(await page.getOperatorList(), vp, pdfjs).images;
-                  } catch {
-                    // Selectable text can still be read when graphics are unavailable.
-                  }
-                  const boxes = images.filter((image) =>
-                    image.width >= vp.width * 0.5 && image.height >= vp.height * 0.12 &&
-                    image.width * image.height >= vp.width * vp.height * 0.1
-                  );
-                  const added: { y: number; text: string; confidence: number }[] = [];
-                  const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-                  const digitalLines = boxes.length ? textItemsToLines(content.items, vp.transform, pdfjs.Util) : [];
-                  const visited = new Set<string>();
-                  for (const box of boxes) {
-                    throwIfAborted(signal);
-                    const region = [box.x, box.y, box.width, box.height].map(Math.round).join(",");
-                    if (visited.has(region)) continue;
-                    visited.add(region);
-                    const existing = digitalLines.filter((line) => line.baseline >= box.y &&
-                      line.baseline <= box.y + box.height && line.x + line.width >= box.x &&
-                      line.x <= box.x + box.width).map((line) => normalize(line.text)).join("");
-                    const rendered = await renderPdfRegion(page, box, PDF_RENDER_SCALE);
-                    const crop = toOcrCanvas(rendered, rendered.width, rendered.height);
-                    rendered.width = rendered.height = 0;
-                    try {
-                      const { text, confidence } = await ocrCanvas(crop);
-                      if (confidence < 50) continue;
-                      const fresh = text.split("\n").filter((line) => {
-                        const key = normalize(line);
-                        return key.length >= 3 && !existing.includes(key);
-                      });
-                      if (fresh.length) added.push({ y: box.y, text: fresh.join("\n"), confidence });
-                    } finally {
-                      crop.width = crop.height = 0;
-                    }
-                  }
-                  if (added.length) {
-                    const digital = digitalLines.map((line) => ({ y: line.baseline, text: line.text }));
-                    const text = [...digital, ...added].sort((a, b) => a.y - b.y).map((line) => line.text).join("\n");
-                    pages.push({ page: p, text, source: "mixed", confidence: Math.min(...added.map((part) => part.confidence)) });
-                  } else {
-                    pages.push({ page: p, text: layerText, source: "text-layer" });
-                  }
-                  continue;
-                }
-              }
-              const viewport = page.getViewport({ scale: PDF_RENDER_SCALE });
-              const rendered = document.createElement("canvas");
-              rendered.width = Math.round(viewport.width);
-              rendered.height = Math.round(viewport.height);
-              const ctx = rendered.getContext("2d");
-              if (!ctx) throw new Error("Your browser couldn't create an image canvas.");
-              ctx.fillStyle = "#ffffff";
-              ctx.fillRect(0, 0, rendered.width, rendered.height);
-              await page.render({ canvasContext: ctx, viewport }).promise;
-              const canvas = toOcrCanvas(rendered, rendered.width, rendered.height);
-              rendered.width = rendered.height = 0;
-              const { text, confidence } = await ocrCanvas(canvas);
-              canvas.width = canvas.height = 0;
-              pages.push({ page: p, text, source: "ocr", confidence });
-            } finally {
-              page.cleanup();
-            }
-          }
-        } finally {
-          void pdf.destroy();
-        }
-        report(pdf.numPages, pdf.numPages, 1);
-        results.push({ name: file.name, pages });
+        const [{ readPdfPages }, { writePageTexts }] = await Promise.all([import("@/lib/pdf/layout/read-pages"), import("@/lib/pdf/layout/text-writer")]);
+        const { pages } = await readPdfPages(
+          file,
+          { ocrLanguages: languages, forceOcr, session, signal, onProgress: ({ page, pageCount }) => report(page, pageCount, (page - 1) / pageCount) },
+          { images: "none" }
+        );
+        const texts = writePageTexts(pages);
+        results.push({
+          name: file.name,
+          pages: pages.map((page, i) => ({
+            page: page.number,
+            text: tidyText(texts[i]),
+            source: !page.ocr ? "text-layer" : page.layout.content.glyphs.length ? "mixed" : "ocr",
+            confidence: page.confidence,
+          })),
+        });
       } else {
         report(1, 1, 0);
         const canvas = await imageFileToCanvas(file);
-        const { text, confidence } = await ocrCanvas(canvas);
+        const { text, confidence } = await session.readText(canvas);
         canvas.width = canvas.height = 0;
         report(1, 1, 1);
         results.push({ name: file.name, pages: [{ page: 1, text, source: "ocr", confidence }] });
       }
+      if (signal?.aborted) throw new OcrCancelled();
     }
     return results;
+  } catch (error: unknown) {
+    throw signal?.aborted ? new OcrCancelled() : error;
   } finally {
-    signal?.removeEventListener("abort", onAbort);
-    // Assigned inside getWorker(), which TypeScript's narrowing can't see.
-    const pending = workerPromise as Promise<TesseractWorker> | null;
-    if (pending) {
-      try {
-        const w = await Promise.race([pending, abortPromise]);
-        await w.terminate();
-      } catch {
-        // Worker never started or was already terminated by cancel.
-      }
-    }
+    session.terminate();
   }
 }
 

@@ -2,24 +2,17 @@
 
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import {
-  wordToPDF,
-  excelToPDF,
-  powerpointToPDF,
-  textToPDF,
-  pdfToWord,
-  pdfToExcel,
-  pdfToPowerPoint,
-  pdfToText,
-} from "@/lib/pdf/universal-converter";
-import { imagesToPDF, downloadBlob } from "@/lib/pdf/pdf-utils";
+import { convertPdf } from "@/lib/pdf/universal-converter";
+import { downloadBlob } from "@/lib/pdf/pdf-utils";
+import { CONVERT_ACCEPT, NEWER_FORMAT } from "@/lib/file-types";
+import { formatPageList } from "@/lib/pdf/layout/read-pages";
 import { ToolType } from "@/lib/pseo/pseo-data";
 import { OCR_LANGUAGES, type OcrLanguage } from "@/lib/ocr/ocr";
-import { formatPageList, type ReadPdfProgress } from "@/lib/pdf/pdf-text";
 import {
   FileText,
   FileSpreadsheet,
@@ -52,6 +45,12 @@ interface ConversionOption {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+const IMAGE_FILE = /\.(png|jpe?g|jfif|webp|gif|bmp|avif|heic|heif)$/i;
+const extensionOf = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
+/** Some programs save new Office files, which are ZIP archives, under the old name. */
+const isZip = async (file: File) => (await file.slice(0, 2).text()) === "PK";
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ""));
+
 interface UniversalConverterPageProps {
   initialToolType?: ToolType;
 }
@@ -67,7 +66,8 @@ function getInitialFormat(toolType?: ToolType): TargetFormat {
 export default function UniversalConverterPage({
   initialToolType,
 }: UniversalConverterPageProps = {}) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
+  const text = t.toolUi.convert;
   const [file, setFile] = useState<File | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<TargetFormat>(() =>
     getInitialFormat(initialToolType)
@@ -76,209 +76,152 @@ export default function UniversalConverterPage({
   const [progressStatus, setProgressStatus] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
   const [ocrLanguage, setOcrLanguage] = useState<"auto" | OcrLanguage>("auto");
+  const abortRef = useRef<AbortController | null>(null);
 
-  const getFileCategory = (
-    fileName: string
-  ): "pdf" | "word" | "excel" | "powerpoint" | "text" | "image" | "unknown" => {
-    const ext = fileName.split(".").pop()?.toLowerCase();
-    if (ext === "pdf") return "pdf";
-    if (["docx", "doc"].includes(ext || "")) return "word";
-    if (["xlsx", "xls", "csv"].includes(ext || "")) return "excel";
-    if (["pptx", "ppt"].includes(ext || "")) return "powerpoint";
-    if (["txt", "md", "json", "rtf"].includes(ext || "")) return "text";
-    if (["png", "jpg", "jpeg", "webp"].includes(ext || "")) return "image";
-    return "unknown";
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const clearMessages = () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setNotes([]);
   };
 
-  const handleFileSelected = (files: File[]) => {
+  const handleFileSelected = async (files: File[]) => {
     const selected = files[0];
     if (!selected) return;
 
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    clearMessages();
     setFile(selected);
 
-    const cat = getFileCategory(selected.name);
-    if (cat === "pdf") {
-      if (initialToolType === "pdf-to-excel") setSelectedFormat("xlsx");
-      else if (initialToolType === "pdf-to-powerpoint") setSelectedFormat("pptx");
-      else if (initialToolType === "pdf-to-text") setSelectedFormat("txt");
-      else setSelectedFormat("docx");
-    } else {
-      setSelectedFormat("pdf");
+    const ext = extensionOf(selected.name);
+    if (ext === "pdf") {
+      const initial = getInitialFormat(initialToolType);
+      setSelectedFormat(initial === "pdf" ? "docx" : initial);
+      return;
+    }
+    setSelectedFormat("pdf");
+    const newer = NEWER_FORMAT[ext];
+    if (newer && !(/^(doc|dot|ppt|pps|pot)$/.test(ext) && (await isZip(selected)))) {
+      setErrorMessage(fill(/^(doc|dot|ppt|pps|pot)$/.test(ext) ? text.oldFormat : text.otherFormat, { old: ext, ext, new: newer }));
     }
   };
 
   const handleClear = () => {
     setFile(null);
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    clearMessages();
     setProgressStatus("");
   };
 
   const handleConvert = async () => {
     if (!file) return;
 
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsConverting(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setProgressStatus("Reading file structures...");
+    clearMessages();
+    setProgressStatus(text.opening);
 
     try {
-      const category = getFileCategory(file.name);
       const baseName = file.name.replace(/\.[^/.]+$/, "");
+      const found: string[] = [];
+      let outName: string;
 
       if (selectedFormat === "pdf") {
-        setProgressStatus("Compiling to PDF...");
-        let pdfBytes: Uint8Array;
-
-        if (category === "word") {
-          pdfBytes = await wordToPDF(file);
-        } else if (category === "excel") {
-          pdfBytes = await excelToPDF(file);
-        } else if (category === "powerpoint") {
-          setProgressStatus("Rendering PowerPoint slides to PDF...");
-          pdfBytes = await powerpointToPDF(file);
-        } else if (category === "image") {
-          pdfBytes = await imagesToPDF([file], {
-            orientation: "portrait",
-            margin: 0,
-            pageSize: "fit",
-          });
+        let bytes: Uint8Array;
+        if (IMAGE_FILE.test(file.name)) {
+          const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
+          bytes = await imagesToPDF([file], { orientation: "auto", margin: 0, pageSize: "fit" });
         } else {
-          pdfBytes = await textToPDF(file);
+          const { officeToPdf } = await import("@/lib/pdf/office");
+          setProgressStatus(text.writing);
+          const pdf = await officeToPdf(file);
+          bytes = pdf.bytes;
+          if (pdf.skippedImages) found.push(fill(text.skippedImages, { count: pdf.skippedImages }));
+          if (pdf.hiddenSlides) found.push(fill(text.hiddenSlides, { count: pdf.hiddenSlides }));
         }
-
-        const outName = `${baseName}_converted.pdf`;
-        downloadBlob(pdfBytes, outName);
-        setSuccessMessage(`Success! Converted "${file.name}" to "${outName}".`);
+        if (controller.signal.aborted) return;
+        outName = `${baseName}.pdf`;
+        downloadBlob(bytes, outName);
+      } else if (selectedFormat === "pdfa") {
+        setProgressStatus(text.writing);
+        const { flattenForm } = await import("@/lib/pdf/sanitize-pdf");
+        const { bytes, fields } = await flattenForm(file);
+        if (controller.signal.aborted) return;
+        if (!fields) found.push(text.noFields);
+        outName = `${baseName}-flattened.pdf`;
+        downloadBlob(bytes, outName);
       } else {
         // Scanned pages and pages with broken fonts are read with OCR.
-        const readOpts = {
-          ocrLanguages:
-            ocrLanguage === "auto"
-              ? undefined
-              : ocrLanguage === "eng"
-                ? (["eng"] as OcrLanguage[])
-                : ([ocrLanguage, "eng"] as OcrLanguage[]),
-          onProgress: (p: ReadPdfProgress) => {
-            if (p.ocrLoading !== undefined) {
-              setProgressStatus(`Loading the OCR engine and language data... ${Math.round(p.ocrLoading * 100)}%`);
-            } else if (p.ocr) {
-              setProgressStatus(`Page ${p.page} of ${p.pageCount}: reading text from the page image (OCR)...`);
-            } else {
-              setProgressStatus(`Reading page ${p.page} of ${p.pageCount}...`);
-            }
+        const { blob, ocrPages, ocrLanguages, unreadPages } = await convertPdf(file, selectedFormat, {
+          ocrLanguages: ocrLanguage === "auto" ? undefined : ocrLanguage === "eng" ? ["eng"] : [ocrLanguage, "eng"],
+          signal: controller.signal,
+          onWriting: () => setProgressStatus(text.writing),
+          onProgress: (p) => {
+            if (p.ocrLoading !== undefined) setProgressStatus(fill(text.loadingOcr, { percent: Math.round(p.ocrLoading * 100) }));
+            else setProgressStatus(fill(p.ocr ? text.ocrPage : text.readingPage, { page: p.page, total: p.pageCount }));
           },
-        };
-        let ocrNote = "";
-        const noteOcr = (r: { ocrPages: number[]; ocrLanguages: OcrLanguage[] }) => {
-          if (r.ocrPages.length === 0) return;
-          const names = r.ocrLanguages
-            .map((code) => OCR_LANGUAGES.find((l) => l.code === code)?.label || code)
-            .join(" + ");
-          const pages = r.ocrPages.length === 1 ? "Page" : "Pages";
-          ocrNote = ` Used OCR (${names}) on ${pages.toLowerCase()} ${formatPageList(r.ocrPages)}. Check the recognized text for mistakes.`;
-        };
-
-        if (selectedFormat === "docx") {
-          const docx = await pdfToWord(file, readOpts);
-          noteOcr(docx);
-          const docxBlob = docx.result;
-          downloadBlob(
-            docxBlob,
-            `${baseName}.docx`,
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          );
-        } else if (selectedFormat === "xlsx") {
-          const xlsx = await pdfToExcel(file, readOpts);
-          noteOcr(xlsx);
-          const xlsxBlob = xlsx.result;
-          downloadBlob(
-            xlsxBlob,
-            `${baseName}.xlsx`,
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          );
-        } else if (selectedFormat === "pptx") {
-          setProgressStatus("Generating slide presentation...");
-          const pptxBlob = await pdfToPowerPoint(file);
-          downloadBlob(
-            pptxBlob,
-            `${baseName}.pptx`,
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-          );
-        } else if (selectedFormat === "txt") {
-          const txt = await pdfToText(file, readOpts);
-          noteOcr(txt);
-          const text = txt.result;
-          const textBlob = new Blob([text], { type: "text/plain" });
-          downloadBlob(textBlob, `${baseName}.txt`, "text/plain");
-        } else if (selectedFormat === "pdfa") {
-          setProgressStatus("Flattening forms & optimizing streams...");
-          const bytes = await file.arrayBuffer();
-          const { PDFDocument } = await import("pdf-lib");
-          const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-          try {
-            srcDoc.getForm().flatten();
-          } catch {}
-          srcDoc.setProducer("iKnowAPDF");
-          srcDoc.setModificationDate(new Date());
-          const pdfBytes = await srcDoc.save({ useObjectStreams: true });
-          const blob = new Blob([pdfBytes as unknown as BlobPart], { type: "application/pdf" });
-          downloadBlob(blob, `${baseName}-flattened.pdf`, "application/pdf");
+        });
+        if (controller.signal.aborted) return;
+        const kept = selectedFormat === "docx" || selectedFormat === "pptx" ? unreadPages : [];
+        const read = ocrPages.filter((n) => !unreadPages.includes(n));
+        if (read.length) {
+          const languages = ocrLanguages.map((code) => OCR_LANGUAGES.find((l) => l.code === code)?.label || code).join(" + ");
+          found.push(fill(text.ocrNote, { languages, pages: formatPageList(read) }));
         }
-
-        setSuccessMessage(
-          `Success! Finished converting "${file.name}" to .${selectedFormat}.${ocrNote}`
-        );
+        if (unreadPages.length) found.push(fill(kept.length ? text.unreadPicture : text.unreadText, { pages: formatPageList(unreadPages) }));
+        outName = `${baseName}.${selectedFormat}`;
+        downloadBlob(blob, outName);
       }
+
+      setNotes(found);
+      setSuccessMessage(fill(text.done, { name: outName }));
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to convert document.";
-      setErrorMessage(msg);
+      if (!controller.signal.aborted) setErrorMessage(err instanceof Error && err.message ? err.message : "The file could not be converted.");
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setIsConverting(false);
       setProgressStatus("");
     }
   };
 
-  const isPdf = file ? getFileCategory(file.name) === "pdf" : false;
+  const isPdf = file ? extensionOf(file.name) === "pdf" : false;
 
   const PDF_OPTIONS: ConversionOption[] = [
     {
       id: "docx",
       label: "Microsoft Word",
       ext: ".docx",
-      desc: "Editable text with support for simple tables, columns and images",
+      desc: text.wordDesc,
       icon: FileText,
     },
     {
       id: "xlsx",
       label: "Microsoft Excel",
       ext: ".xlsx",
-      desc: "Structured spreadsheet data and rows",
+      desc: text.excelDesc,
       icon: FileSpreadsheet,
     },
     {
       id: "pptx",
       label: "PowerPoint",
       ext: ".pptx",
-      desc: "Formatted 16:9 slide deck presentation",
+      desc: text.slidesDesc,
       icon: Presentation,
     },
     {
       id: "txt",
       label: "Plain Text",
       ext: ".txt",
-      desc: "Clean raw text extraction",
+      desc: text.textDesc,
       icon: FileCode,
     },
     {
       id: "pdfa",
-      label: "Flattened Archive PDF",
+      label: text.flatLabel,
       ext: ".pdf",
-      desc: "Flattens form fields and optimizes streams for storage (not certified PDF/A)",
+      desc: text.flatDesc,
       icon: Layers,
     },
   ];
@@ -291,24 +234,29 @@ export default function UniversalConverterPage({
         {
           question: "Which file formats does the Universal Converter support?",
           answer:
-            "You can convert PDF documents into Microsoft Word (.docx), Excel spreadsheets (.xlsx), PowerPoint slide decks (.pptx), and Plain Text (.txt), or convert DOCX, XLSX, CSV, PPTX, TXT, Markdown, and images directly into PDF.",
+            "You can convert PDF documents into Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and plain text (.txt). The other way round, DOCX, XLSX, XLS, CSV, PPTX, TXT, Markdown and image files become PDF. Old .doc and .ppt files have to be saved as .docx or .pptx first.",
         },
         {
           question: "Does PDF to Word and Excel conversion happen on my device?",
           answer:
-            "Yes. Our converter parses PDF text coordinates, rows, and paragraphs directly inside your browser memory using JavaScript, without uploading sensitive business spreadsheets or resumes to any server.",
+            "Yes. The converter reads the text, tables and pictures of the PDF inside your browser and builds the new file there. Nothing is uploaded to a server.",
         },
         {
           question: "Does the converter support non-English languages and Unicode?",
           answer:
-            "Yes. Our rendering pipeline supports full UTF-8 Unicode scripts, including Latin, Cyrillic, Arabic, and accented European characters.",
+            "Yes. Latin, Cyrillic, Greek, Arabic and accented European text is supported in both directions.",
+        },
+        {
+          question: "Can it convert scanned PDFs?",
+          answer:
+            "Yes. Pages that are only a picture are read with OCR in 10 languages. Clear scans work well, but always check the recognized text. A page that can't be read clearly stays a picture in Word and PowerPoint files.",
         },
       ]}
     >
       <div className="space-y-6">
         {!file && (
           <FileDropzone
-            accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp"
+            accept={CONVERT_ACCEPT}
             multiple={false}
             onFilesSelected={handleFileSelected}
           />
@@ -326,9 +274,8 @@ export default function UniversalConverterPage({
                     {file.name}
                   </p>
                   <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                    Type:{" "}
                     <span className="text-rose-600 dark:text-rose-400 uppercase font-bold">
-                      {getFileCategory(file.name)}
+                      {extensionOf(file.name)}
                     </span>{" "}
                     • {(file.size / 1024).toFixed(1)} KB
                   </p>
@@ -349,7 +296,7 @@ export default function UniversalConverterPage({
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 <Layers className="h-4 w-4 text-rose-600" />
-                <span>{language === "AR" ? "حدد صيغة التحويل المطلوبة" : language === "FR" ? "Sélectionnez le format de sortie" : language === "ES" ? "Selecciona el formato de salida" : language === "RU" ? "Выберите выходной формат" : "Select Target Output Format"}</span>
+                <span>{text.chooseFormat}</span>
               </div>
 
               {!isPdf && (
@@ -360,16 +307,13 @@ export default function UniversalConverterPage({
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Portable Document Format (.pdf)
+                        PDF (.pdf)
                       </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Compile into a standard, Unicode-ready PDF document
+                        {text.toPdfDesc}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-mono text-rose-600 dark:text-rose-400 font-bold uppercase border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-md shadow-2xs">
-                    Target Output
-                  </span>
                 </div>
               )}
 
@@ -420,10 +364,10 @@ export default function UniversalConverterPage({
               )}
             </div>
 
-            {isPdf && (selectedFormat === "docx" || selectedFormat === "xlsx" || selectedFormat === "txt") && (
+            {isPdf && selectedFormat !== "pdfa" && (
               <label className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:items-center sm:gap-3">
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  Language of scanned pages
+                  {text.scanLanguage}
                 </span>
                 <select
                   value={ocrLanguage}
@@ -431,21 +375,31 @@ export default function UniversalConverterPage({
                   disabled={isConverting}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 >
-                  <option value="auto">Detect automatically</option>
+                  <option value="auto">{text.detectLanguage}</option>
                   {OCR_LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
                       {l.label}
                     </option>
                   ))}
                 </select>
-                <span>Used to read text from scans and images.</span>
+                <span>{text.scanHint}</span>
               </label>
             )}
 
             {errorMessage && (
               <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
                 <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                <span>{errorMessage}</span>
+                <span>
+                  {errorMessage}
+                  {errorMessage.includes("password-protected") && (
+                    <>
+                      {" "}
+                      <Link href="/tools/unlock-pdf" className="font-semibold underline">
+                        {t.site.unlockPdf}
+                      </Link>
+                    </>
+                  )}
+                </span>
               </div>
             )}
 
@@ -453,11 +407,29 @@ export default function UniversalConverterPage({
               <ToolSuccessAlert message={successMessage} />
             )}
 
+            {notes.length > 0 && (
+              <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                {notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            )}
+
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {progressStatus || "Ready to process in browser memory."}
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium" aria-live="polite">
+                {progressStatus}
               </span>
 
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                {isConverting && isPdf && selectedFormat !== "pdfa" && (
+                  <button
+                    type="button"
+                    onClick={() => abortRef.current?.abort()}
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    {text.cancel}
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={handleConvert}
@@ -467,15 +439,16 @@ export default function UniversalConverterPage({
                 {isConverting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin text-white" />
-                    <span>{t.toolUi.convert.converting}</span>
+                    <span>{text.converting}</span>
                   </>
                 ) : (
                   <>
                     <Download className="h-4 w-4 text-white" />
-                    <span>{t.toolUi.convert.convertBtn.replace("{format}", FORMAT_NAMES[selectedFormat])}</span>
+                    <span>{text.convertBtn.replace("{format}", FORMAT_NAMES[selectedFormat])}</span>
                   </>
                 )}
               </button>
+              </div>
             </div>
           </div>
         )}

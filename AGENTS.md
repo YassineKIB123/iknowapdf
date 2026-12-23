@@ -10,7 +10,7 @@ Free, 100% in-browser PDF and image tools. Next.js 16 static export (`out/`) ser
 - Every file operation must stay client-side. Never add a server upload.
 
 ## Commands
-- `npm run dev`: local dev server.
+- `npm run dev`: broken since the localized routes were added ("You cannot use different slug names for the same dynamic path ('locale' !== 'slug')"). Use `npm run build`, then `npx wrangler dev`.
 - `npm run build`: builds articles, runs `next build`, then `scripts/postbuild-seo.mjs` (generates the sitemap from the built HTML, fixes `<html lang>`, prints a validation report). Read the report and fix any errors.
 - `npm run seo:check`: the SEO report without writing files.
 - `npm run lint`.
@@ -35,11 +35,21 @@ Free, 100% in-browser PDF and image tools. Next.js 16 static export (`out/`) ser
 ## Tool rules (from the 2026-11-13 review)
 - pdf-lib can't decrypt. `FileDropzone` runs every PDF through `ensureUnlockedPdf` (`src/lib/pdf/pdf-utils.ts`): restricted files are unlocked with qpdf, files that need a password are refused. Only Unlock PDF passes `skipPdfUnlock`. Don't load user PDFs another way.
 - Pages can have `/Rotate`. To draw on a page where the user sees it, use `getVisualPageSize` and `visualToPagePoint` (same file), not `page.getSize()` alone.
-- Images to PDF never crops (A4 with no margin fits the whole image). JPEGs with EXIF rotation go through the canvas path.
-- The PDF editor overlays additive changes on the original PDF page. Replacements rebuild the edited page and include a selectable text layer for characters supported by the PDF font. Whiteout pages are flattened without a text layer.
-- PDF to Word/Text/Excel (2026-11-30) read text through `src/lib/pdf/pdf-text.ts`: glyphs joined by spacing, right-to-left lines put back in reading order (Word paragraphs get `bidirectional`), lines merged into paragraphs. Pages whose text layer is gibberish (fonts with no Unicode map, e.g. TeX/Omega Arabic, Kruti Dev Hindi; detector in `text-quality.ts`) or that are only an image are OCR'd with the self-hosted Tesseract (language guessed from font names, leaked characters and the browser, or picked by the user). Image to Text uses the same detector. OCR'd text is set at 11 pt with no heading guesses (OCR sizes are too noisy).
-- Word export uses `src/lib/pdf/pdf-page-graphics.ts` for image regions and ruled grids, then `pdf-to-word.ts` for native Word sections, columns, tables and images. It OCRs large scan regions and filters overlapping text. Excel reuses ruled-grid detection and writes numeric cells for unambiguous table values.
-- Merge, Split and Organize use `src/lib/pdf/pdf-page-selection.ts` to preserve AcroForms, including shared widgets and same-named fields from separate files.
+- Images to PDF (`images-to-pdf.ts`, page geometry in `picture-page.ts`): never crops. JPEGs go in byte for byte, EXIF rotation is done with the drawing matrix, ICC profiles are kept. Formats PDF can't hold are drawn on a canvas (max 4000 px). HEIC to PDF and Convert use the same function.
+- `src/lib/file-types.ts` says what each tool opens. The home page drop, guide buttons and file pickers use it; add a new tool there.
+- Edit PDF (2026-12-23): `src/lib/pdf/editor/` + `src/components/tools/editor/`. It rewrites the page's own content stream: changed or deleted text and text under a whiteout is taken out, covered picture parts are erased, the rest of the page stays as it was. `save.ts` reports pages where something could only be covered. Never go back to flattening pages.
+- It reads text through private pdf.js hooks, and `public/pdfjs/pdf.worker.min.js` is patched: `beginMarkedContentProps` gets a third argument with the raw `/ActualText`. pdf.js is pinned to 3.11.174; an upgrade needs that patch again and a full editor test.
+- PDF to Word/Excel/PowerPoint/Text (2026-12-23): `src/lib/pdf/layout/`. `read-pages.ts` reads text, pictures and lines, `page-layout.ts` finds paragraphs, columns and tables, then `word-writer.ts`, `excel-writer.ts`, `pptx-writer.ts` and `text-writer.ts` write the files. Pages whose text layer is gibberish (fonts with no Unicode map; detector in `text-quality.ts`) or that are only an image are read with the self-hosted Tesseract (`read-scan.ts`).
+- Office to PDF (2026-12-23): `src/lib/pdf/office/`. Word, Excel, PowerPoint, CSV, Markdown and text are turned into HTML, laid out by the browser, and written with `pdf-writer.ts` as real text. Old .doc/.ppt/.rtf/.odt files get a message that says how to save them in the newer format. `docx`, `mammoth` and `pptxgenjs` were removed.
+- Fonts for those engines are in `public/fonts/office-1` (metric-compatible with the Office fonts) and `script-1` (signatures). `_headers` caches them for a year: never change a file in place, make `office-2`.
+- Merge, Split and Organize use `src/lib/pdf/pdf-page-selection.ts` (AcroForms, shared widgets, same-named fields from separate files) and `pdf-navigation.ts` (bookmarks and internal links).
+- Compress (`compress-pdf.ts`): lossless pack first, then pictures scaled down (Recommended 150 DPI / 0.72, Extreme 100 DPI / 0.5). A KB target walks from 200 to 50 DPI and keeps the first result that fits. Pages become pictures only when nothing else fits, and the UI says so.
+- Sign (`sign-pdf.ts`, `SignStage.tsx`, `SignatureDialog.tsx`): optional signing record page with the SHA-256 of the original. The hash of the signed file is only shown on screen, it can't be inside that file.
+- Scan (`src/lib/scanner/scan-page.ts`, `src/components/tools/scan/`): photos are read with their EXIF rotation and pages are rendered from the full-size photo.
+- Links to tools go through `toolHref(path, locale)` in `site-index.ts`, so visitors stay in their language when that page exists.
+- Header: links that don't fit wrap out of sight (one-line-high box), "All Tools" always shows. Check 768, 1024 and 1280 px in Russian after changing it; it used to scroll the page sideways.
+- `public/sw.js` caches scripts. Bump `CACHE_VERSION` when a file in `public/` changes under the same name (pdf.js worker, tesseract).
+- Guides and `llms.txt` / `llms-full.txt` describe how tools work in detail. When a tool changes, update them too (guide sources: `scripts/articles-cluster1..4.mjs`).
 - Sanitize PDF loads with `updateMetadata: false` and uses the existing qpdf engine to discard detached metadata objects after removing the selected entries. Preserve the original document graph so fillable forms and links survive when requested.
 - `src/components/common/ContactForm.tsx` is not used anywhere; the contact page is a mailto link.
 

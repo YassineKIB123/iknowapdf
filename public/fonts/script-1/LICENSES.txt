@@ -1,0 +1,7 @@
+Handwriting fonts for typed signatures. They are subset copies of open fonts under new names.
+
+IKScriptOne     Dancing Script. Copyright 2016 The Dancing Script Project Authors (https://github.com/googlefonts/DancingScript)
+IKScriptTwo     Great Vibes. Copyright 2015 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
+IKScriptThree   Caveat. Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+SIL Open Font License 1.1: https://openfontlicense.org

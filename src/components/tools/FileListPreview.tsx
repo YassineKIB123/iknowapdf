@@ -1,14 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { FileText, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 
 interface FileListPreviewProps {
   files: File[];
   onRemove: (index: number) => void;
-  onMoveUp?: (index: number) => void;
-  onMoveDown?: (index: number) => void;
+  onMove?: (from: number, to: number) => void;
 }
 
 function formatBytes(bytes: number, decimals = 1): string {
@@ -23,10 +22,10 @@ function formatBytes(bytes: number, decimals = 1): string {
 export function FileListPreview({
   files,
   onRemove,
-  onMoveUp,
-  onMoveDown,
+  onMove,
 }: FileListPreviewProps) {
   const { language, t } = useLanguage();
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
 
   if (files.length === 0) return null;
 
@@ -89,7 +88,26 @@ export function FileListPreview({
         {files.map((file, idx) => (
           <div
             key={`${file.name}-${file.size}-${idx}`}
-            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 shadow-2xs"
+            draggable={Boolean(onMove) && files.length > 1}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              setDrag({ from: idx, over: idx });
+            }}
+            onDragOver={(e) => {
+              if (!drag) return;
+              e.preventDefault();
+              if (drag.over !== idx) setDrag({ ...drag, over: idx });
+            }}
+            onDrop={(e) => {
+              if (!drag) return;
+              e.preventDefault();
+              if (drag.from !== idx) onMove?.(drag.from, idx);
+              setDrag(null);
+            }}
+            onDragEnd={() => setDrag(null)}
+            className={`flex items-center justify-between gap-3 rounded-xl border bg-white p-3 transition-colors dark:bg-slate-900 shadow-2xs ${onMove && files.length > 1 ? "cursor-grab" : ""} ${drag?.from === idx ? "opacity-40" : ""} ${
+              drag && drag.over === idx && drag.from !== idx ? "border-rose-500 ring-2 ring-rose-500/30" : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
+            }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-mono text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
@@ -111,10 +129,11 @@ export function FileListPreview({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {onMoveUp && (
+              {onMove && (
                 <button
                   type="button"
-                  onClick={() => onMoveUp(idx)}
+                  onClick={() => onMove(idx, idx - 1)}
+                  aria-label={moveUpLabel}
                   disabled={idx === 0}
                   title={moveUpLabel}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white disabled:opacity-30 transition-colors"
@@ -123,10 +142,11 @@ export function FileListPreview({
                 </button>
               )}
 
-              {onMoveDown && (
+              {onMove && (
                 <button
                   type="button"
-                  onClick={() => onMoveDown(idx)}
+                  onClick={() => onMove(idx, idx + 1)}
+                  aria-label={moveDownLabel}
                   disabled={idx === files.length - 1}
                   title={moveDownLabel}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white disabled:opacity-30 transition-colors"

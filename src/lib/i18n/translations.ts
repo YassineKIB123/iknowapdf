@@ -9,6 +9,7 @@ export interface Translations {
     popularUses: string;
     allTools: string;
     compressImage: string;
+    compressImageDesc: string;
     unlockPdf: string;
     heicToJpg: string;
     unlockPdfDesc: string;
@@ -35,6 +36,15 @@ export interface Translations {
     installApp: string;
     searchPlaceholder: string;
     pricing: string;
+  };
+  drop: {
+    title: string;
+    hint: string;
+    button: string;
+    ready: string;
+    change: string;
+    noTool: string;
+    popular: string;
   };
   hero: {
     titleStart: string;
@@ -109,6 +119,9 @@ export interface Translations {
     supportsMultiple: string;
     pasteHint: string;
     processedLocally: string;
+    skipped: string;
+    damaged: string;
+    locked: string;
   };
   howItWorks: {
     titleTemplate: string;
@@ -153,6 +166,7 @@ export interface Translations {
       extreme: string;
       extremeDesc: string;
       targetMissed: string;
+      flattened: string;
       lossless: string;
       losslessDesc: string;
       compressBtn: string;
@@ -197,6 +211,96 @@ export interface Translations {
       filterClean: string;
       filterColor: string;
       filterOriginal: string;
+      filterGray: string;
+      cornersHint: string;
+      findEdges: string;
+      wholePhoto: string;
+      corner: string;
+      badCorners: string;
+      next: string;
+      working: string;
+      failed: string;
+      strength: string;
+      lighter: string;
+      darker: string;
+      turn: string;
+      adjust: string;
+      earlier: string;
+      later: string;
+      backToPages: string;
+      camera: string;
+      cameraFailed: string;
+    };
+    edit: {
+      text: string;
+      links: string;
+      forms: string;
+      images: string;
+      sign: string;
+      whiteout: string;
+      annotate: string;
+      shapes: string;
+      undo: string;
+      redo: string;
+      editText: string;
+      findReplace: string;
+      check: string;
+      cross: string;
+      dot: string;
+      textField: string;
+      highlight: string;
+      strike: string;
+      underline: string;
+      freehand: string;
+      rect: string;
+      ellipse: string;
+      line: string;
+      arrow: string;
+      find: string;
+      replaceWith: string;
+      matchCase: string;
+      replaceOne: string;
+      replaceAll: string;
+      noMatches: string;
+      reading: string;
+      previous: string;
+      next: string;
+      zoomIn: string;
+      zoomOut: string;
+      previousPage: string;
+      nextPage: string;
+      closePdf: string;
+      font: string;
+      originalFont: string;
+      size: string;
+      color: string;
+      bold: string;
+      italic: string;
+      thickness: string;
+      move: string;
+      duplicate: string;
+      remove: string;
+      linkAddress: string;
+      typeHere: string;
+      hintText: string;
+      hintDraw: string;
+      hintMark: string;
+      hintField: string;
+      hintLink: string;
+      apply: string;
+      opening: string;
+      openFailed: string;
+      needsPassword: string;
+      pageFailed: string;
+      saveFailed: string;
+      download: string;
+      saved: string;
+      scanNote: string;
+      coveredNote: string;
+      signedNote: string;
+      fieldNote: string;
+      closeConfirm: string;
+      badPicture: string;
     };
     sign: {
       newSignature: string;
@@ -206,11 +310,56 @@ export interface Translations {
       clearBtn: string;
       signBtn: string;
       signing: string;
+      undoStroke: string;
+      namePlaceholder: string;
+      choosePicture: string;
+      removePaper: string;
+      cancel: string;
+      useSignature: string;
+      emptySignature: string;
+      badPicture: string;
+      insertSaved: string;
+      forgetSaved: string;
+      date: string;
+      check: string;
+      watermark: string;
+      watermarkPlaceholder: string;
+      record: string;
+      recordHint: string;
+      hintEmpty: string;
+      hintMove: string;
+      fingerprint: string;
     };
     convert: {
       convertBtn: string;
       converting: string;
       downloadBtn: string;
+      chooseFormat: string;
+      toPdfDesc: string;
+      wordDesc: string;
+      excelDesc: string;
+      slidesDesc: string;
+      textDesc: string;
+      flatLabel: string;
+      flatDesc: string;
+      opening: string;
+      readingPage: string;
+      loadingOcr: string;
+      ocrPage: string;
+      writing: string;
+      done: string;
+      ocrNote: string;
+      unreadPicture: string;
+      unreadText: string;
+      skippedImages: string;
+      hiddenSlides: string;
+      noFields: string;
+      oldFormat: string;
+      otherFormat: string;
+      scanLanguage: string;
+      detectLanguage: string;
+      scanHint: string;
+      cancel: string;
     };
     imagesToPdf: {
       convertBtn: string;
@@ -218,6 +367,23 @@ export interface Translations {
       pageSize: string;
       fitImage: string;
       standardA4: string;
+      orientation: string;
+      auto: string;
+      portrait: string;
+      landscape: string;
+      margins: string;
+      none: string;
+      small: string;
+      large: string;
+      preview: string;
+      pageOf: string;
+      order: string;
+      opening: string;
+      unreadable: string;
+      shrinking: string;
+      saved: string;
+      under: string;
+      missed: string;
     };
     pdfToImages: {
       convertBtn: string;
@@ -273,6 +439,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       popularUses: 'Popular uses',
       allTools: 'All PDF tools',
       compressImage: 'Compress Image',
+      compressImageDesc: "Shrink JPG, PNG, WebP and HEIC pictures to the exact size a form asks for.",
       unlockPdf: 'Unlock PDF',
       heicToJpg: 'HEIC to JPG',
       unlockPdfDesc: 'Remove a PDF password you know, or lift print and copy restrictions.',
@@ -299,6 +466,15 @@ export const DICTIONARY: Record<Language, Translations> = {
     "installApp": "Install App",
     "searchPlaceholder": "Search tools...",
     "pricing": "Pricing"
+  },
+  "drop": {
+    "title": "Drop your file here",
+    "hint": "PDF, Word, Excel, PowerPoint, text or pictures. Then pick a tool.",
+    "button": "Choose files",
+    "ready": "These tools can open it:",
+    "change": "Change",
+    "noTool": "No tool here can open these files together. Try them one at a time.",
+    "popular": "Popular"
   },
   "hero": {
     "titleStart": "Every PDF Tool You Need,",
@@ -372,7 +548,10 @@ export const DICTIONARY: Record<Language, Translations> = {
     "supportsSingle": "Supports a single file up to your browser memory capacity.",
     "supportsMultiple": "Supports multiple files. You can drop them together or select one by one.",
     "pasteHint": "You can also paste directly with Ctrl+V.",
-    "processedLocally": "Processed locally in browser memory"
+    "processedLocally": "Processed locally in browser memory",
+    "skipped": "Skipped {files}. This tool opens {types}.",
+    "damaged": "{files} is damaged or isn't a real PDF, so it can't be opened.",
+    "locked": "{files} is password-protected. Remove the password with Unlock PDF first, then add it again."
   },
   "howItWorks": {
     "titleTemplate": "How to Use {tool} in 3 Simple Steps",
@@ -434,10 +613,11 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recommended",
-      "recommendedDesc": "Compress scans while preserving selectable text and fillable forms",
+      "recommendedDesc": "Smaller pictures that still look sharp. Text, links and forms are kept",
       "extreme": "Extreme Compression",
-      "extremeDesc": "Higher compression for image-only scans",
-      "targetMissed": "The smallest result was {size}. It exceeds the {limit} limit.",
+      "extremeDesc": "Smallest file. Pictures lose some detail, text stays sharp",
+      "targetMissed": "This PDF can't get under {limit} and stay readable. The smallest version is {size}. Splitting it into parts can help.",
+      "flattened": "To get under this limit the pages were turned into pictures, so the text can no longer be selected or searched.",
       "lossless": "Lossless / High Quality",
       "losslessDesc": "Preserve maximum vector & image fidelity",
       "compressBtn": "Compress PDF Document",
@@ -447,7 +627,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "merge": {
       "queueTitle": "Document Queue",
-      "queueDesc": "Files are merged from top to bottom. Use the arrows to reorder.",
+      "queueDesc": "Files are merged from top to bottom. Drag them or use the arrows to reorder.",
       "clearAll": "Clear All",
       "mergeBtn": "Merge PDFs",
       "merging": "Merging Documents...",
@@ -473,15 +653,105 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "scan": {
       "takePhoto": "Take Photo",
-      "takePhotoDesc": "Use your phone or web camera with rear-lens auto selection",
+      "takePhotoDesc": "Use your phone's camera or a webcam",
       "uploadImage": "Upload Image",
-      "uploadImageDesc": "Select an existing JPG, PNG, or WebP receipt, invoice, or page photo",
-      "exportBtn": "Export Combined PDF",
+      "uploadImageDesc": "Choose one or more photos: JPG, PNG, WebP or HEIC",
+      "exportBtn": "Download PDF",
       "exporting": "Generating PDF...",
       "addPage": "Add Another Page",
       "filterClean": "Clean B&W",
       "filterColor": "Color Crisp",
-      "filterOriginal": "Original"
+      "filterOriginal": "Original",
+      "filterGray": "Grayscale",
+      "cornersHint": "Check the four corners. Drag a pin if it isn't on the corner of the page.",
+      "findEdges": "Find edges",
+      "wholePhoto": "Whole photo",
+      "corner": "Corner",
+      "badCorners": "The corners cross each other. Drag them back around the page.",
+      "next": "Next",
+      "working": "Working...",
+      "failed": "This photo couldn't be processed. Try again or use another photo.",
+      "strength": "Strength",
+      "lighter": "Lighter",
+      "darker": "Darker",
+      "turn": "Turn",
+      "adjust": "Corners",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "backToPages": "Back to your pages ({count})",
+      "camera": "Camera",
+      "cameraFailed": "The camera couldn't be opened. Allow camera access in your browser, or upload a photo instead."
+    },
+    "edit": {
+      "text": "Text",
+      "links": "Links",
+      "forms": "Forms",
+      "images": "Images",
+      "sign": "Sign",
+      "whiteout": "Whiteout",
+      "annotate": "Annotate",
+      "shapes": "Shapes",
+      "undo": "Undo",
+      "redo": "Redo",
+      "editText": "Edit or add text",
+      "findReplace": "Find and replace",
+      "check": "Check mark",
+      "cross": "Cross",
+      "dot": "Dot",
+      "textField": "Text field",
+      "highlight": "Highlight",
+      "strike": "Strikethrough",
+      "underline": "Underline",
+      "freehand": "Draw freehand",
+      "rect": "Rectangle",
+      "ellipse": "Ellipse",
+      "line": "Line",
+      "arrow": "Arrow",
+      "find": "Find",
+      "replaceWith": "Replace with",
+      "matchCase": "Match case",
+      "replaceOne": "Replace",
+      "replaceAll": "Replace all",
+      "noMatches": "No matches",
+      "reading": "Reading page {n} of {total}",
+      "previous": "Previous match",
+      "next": "Next match",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "closePdf": "Close PDF",
+      "font": "Font",
+      "originalFont": "Original font",
+      "size": "Size",
+      "color": "Color",
+      "bold": "Bold",
+      "italic": "Italic",
+      "thickness": "Line width",
+      "move": "Drag to move",
+      "duplicate": "Duplicate",
+      "remove": "Delete",
+      "linkAddress": "Link address",
+      "typeHere": "Type here",
+      "hintText": "Click any text to change it. Click an empty spot to add new text.",
+      "hintDraw": "Drag across the page. Click something you added to change it.",
+      "hintMark": "Click where the mark should go.",
+      "hintField": "Click or drag where people should type.",
+      "hintLink": "Click a line of text, or drag over an area, to link it.",
+      "apply": "Apply changes",
+      "opening": "Opening the PDF...",
+      "openFailed": "This PDF couldn't be opened.",
+      "needsPassword": "This PDF needs a password to open. Remove the password with the Unlock PDF tool, then try again.",
+      "pageFailed": "This page couldn't be shown. Try closing other tabs and opening the file again.",
+      "saveFailed": "The PDF couldn't be saved.",
+      "download": "Download again",
+      "saved": "Saved as {name}.",
+      "scanNote": "This page is a scan, so its text is part of the picture. You can cover it with Whiteout and type over it. To make the text searchable, use the Image to Text tool.",
+      "coveredNote": "On page {pages}, part of what you removed could only be covered. It is hidden, but still in the file.",
+      "signedNote": "This PDF had a digital signature. Any change makes that signature invalid.",
+      "fieldNote": "These form fields couldn't be filled in: {names}.",
+      "closeConfirm": "Close this PDF? Your changes haven't been saved.",
+      "badPicture": "This picture couldn't be opened. Try a JPG, PNG, WebP or HEIC file."
     },
     "sign": {
       "newSignature": "New Signature",
@@ -490,19 +760,81 @@ export const DICTIONARY: Record<Language, Translations> = {
       "uploadTab": "Upload",
       "clearBtn": "Clear",
       "signBtn": "Sign & Download PDF",
-      "signing": "Applying Signatures..."
+      "signing": "Applying Signatures...",
+      "undoStroke": "Undo",
+      "namePlaceholder": "Your name",
+      "choosePicture": "Choose a picture of your signature",
+      "removePaper": "Remove the paper behind the ink",
+      "cancel": "Cancel",
+      "useSignature": "Use signature",
+      "emptySignature": "There is nothing to use yet. Draw a little more.",
+      "badPicture": "This picture couldn't be opened. Try a JPG, PNG, WebP or HEIC file.",
+      "insertSaved": "Insert saved",
+      "forgetSaved": "Delete the saved signature",
+      "date": "Date",
+      "check": "Check mark",
+      "watermark": "Watermark on every page (optional)",
+      "watermarkPlaceholder": "e.g. DRAFT or CONFIDENTIAL",
+      "record": "Add a signing record page",
+      "recordHint": "A last page with the file name, date and SHA-256 fingerprint of the original file. It is not a certificate-based signature.",
+      "hintEmpty": "Add a signature, a date or a check mark to this page.",
+      "hintMove": "Drag to move. Pull the corner to resize.",
+      "fingerprint": "SHA-256 fingerprint of the signed file. It changes if anyone changes the file, so keep it with your copy."
     },
     "convert": {
       "convertBtn": "Convert to {format}",
       "converting": "Converting File...",
-      "downloadBtn": "Download Converted File"
+      "downloadBtn": "Download Converted File",
+      "chooseFormat": "Select Target Output Format",
+      "toPdfDesc": "Keeps pages, text styles, pictures, tables and charts",
+      "wordDesc": "Editable text, headings, tables, columns and pictures",
+      "excelDesc": "Tables in cells with real numbers and dates. Pictures are left out",
+      "slidesDesc": "One slide per page with editable text boxes and pictures",
+      "textDesc": "The text of every page in reading order",
+      "flatLabel": "Flattened PDF",
+      "flatDesc": "Filled form fields become part of the page (not certified PDF/A)",
+      "opening": "Opening the file...",
+      "readingPage": "Reading page {page} of {total}...",
+      "loadingOcr": "Loading the OCR engine and language data... {percent}%",
+      "ocrPage": "Page {page} of {total}: reading the text in the picture (OCR)...",
+      "writing": "Creating the file...",
+      "done": "Done. \"{name}\" is in your downloads.",
+      "ocrNote": "Pages read with OCR ({languages}): {pages}. Check that text for mistakes.",
+      "unreadPicture": "Pages that could not be read clearly and stay pictures: {pages}.",
+      "unreadText": "Pages that could not be read clearly: {pages}. Check them against the PDF.",
+      "skippedImages": "Pictures left out because browsers can't open their format (WMF, EMF or TIFF): {count}.",
+      "hiddenSlides": "Hidden slides left out: {count}.",
+      "noFields": "This PDF has no form fields, so nothing changed in its look.",
+      "oldFormat": "Files in the old .{old} format can't be opened here. Open the file in Microsoft Office or LibreOffice, save it as .{new}, then convert that file.",
+      "otherFormat": ".{ext} files can't be opened here. Save the file as .{new} in the program you made it with, then convert that file.",
+      "scanLanguage": "Language of scanned pages",
+      "detectLanguage": "Detect automatically",
+      "scanHint": "Used to read text from scans and pictures.",
+      "cancel": "Cancel"
     },
     "imagesToPdf": {
       "convertBtn": "Convert Images to PDF",
       "converting": "Building PDF...",
       "pageSize": "Page Sizing",
       "fitImage": "Fit Image Size",
-      "standardA4": "Standard A4"
+      "standardA4": "Standard A4",
+      "orientation": "Orientation",
+      "auto": "Auto",
+      "portrait": "Portrait",
+      "landscape": "Landscape",
+      "margins": "Margins",
+      "none": "None",
+      "small": "Small",
+      "large": "Large",
+      "preview": "Preview",
+      "pageOf": "Page {n} of {total}",
+      "order": "Drag the pictures into order, or use the arrows.",
+      "opening": "Opening {n} of {total}…",
+      "unreadable": "Couldn't open {files}. The file is damaged or isn't a picture your browser can read.",
+      "shrinking": "Making picture {n} of {total} smaller to stay under {size} KB…",
+      "saved": "Saved {name}. Pages: {count}. Size: {size}.",
+      "under": "It is under {size} KB.",
+      "missed": "This PDF couldn't get under {limit} KB. The smallest version is {size}. Try fewer pictures."
     },
     "pdfToImages": {
       "convertBtn": "Convert to Images",
@@ -556,6 +888,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       popularUses: 'Utilisations courantes',
       allTools: 'Tous les outils PDF',
       compressImage: 'Compresser une image',
+      compressImageDesc: "Réduisez vos images JPG, PNG, WebP et HEIC à la taille exacte demandée par un formulaire.",
       unlockPdf: 'Déverrouiller un PDF',
       heicToJpg: 'HEIC en JPG',
       unlockPdfDesc: 'Supprimez le mot de passe d’un PDF que vous connaissez, ou levez les restrictions d’impression et de copie.',
@@ -582,6 +915,15 @@ export const DICTIONARY: Record<Language, Translations> = {
     "installApp": "Installer l'app",
     "searchPlaceholder": "Rechercher des outils...",
     "pricing": "Tarifs"
+  },
+  "drop": {
+    "title": "Déposez votre fichier ici",
+    "hint": "PDF, Word, Excel, PowerPoint, texte ou images. Choisissez ensuite un outil.",
+    "button": "Choisir des fichiers",
+    "ready": "Ces outils peuvent l'ouvrir :",
+    "change": "Changer",
+    "noTool": "Aucun outil ne peut ouvrir ces fichiers ensemble. Essayez-les un par un.",
+    "popular": "Populaire"
   },
   "hero": {
     "titleStart": "Tous les outils PDF dont vous avez besoin,",
@@ -655,7 +997,10 @@ export const DICTIONARY: Record<Language, Translations> = {
     "supportsSingle": "Prend en charge un seul fichier jusqu'à la limite de la mémoire du navigateur.",
     "supportsMultiple": "Prend en charge plusieurs fichiers. Glissez-les ensemble ou sélectionnez-les un par un.",
     "pasteHint": "Vous pouvez également coller directement avec Ctrl+V.",
-    "processedLocally": "Traité localement dans la mémoire du navigateur"
+    "processedLocally": "Traité localement dans la mémoire du navigateur",
+    "skipped": "{files} ignoré. Cet outil ouvre : {types}.",
+    "damaged": "{files} est endommagé ou n'est pas un vrai PDF, il ne peut pas être ouvert.",
+    "locked": "{files} est protégé par un mot de passe. Retirez-le d'abord avec Déverrouiller PDF, puis ajoutez le fichier à nouveau."
   },
   "howItWorks": {
     "titleTemplate": "Comment utiliser {tool} en 3 étapes simples",
@@ -717,10 +1062,11 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recommandé",
-      "recommendedDesc": "Compresse les scans et conserve le texte sélectionnable et les formulaires",
+      "recommendedDesc": "Images allégées mais nettes. Texte, liens et formulaires conservés",
       "extreme": "Compression maximale",
-      "extremeDesc": "Compression plus forte pour les scans sans texte sélectionnable",
-      "targetMissed": "Le résultat le plus petit fait {size}. Il dépasse la limite de {limit}.",
+      "extremeDesc": "Fichier minimal. Les images perdent un peu de détail, le texte reste net",
+      "targetMissed": "Ce PDF ne peut pas passer sous {limit} et rester lisible. La plus petite version fait {size}. Le diviser en plusieurs parties peut aider.",
+      "flattened": "Pour passer sous cette limite, les pages ont été converties en images : le texte ne peut plus être sélectionné ni recherché.",
       "lossless": "Sans perte / Haute qualité",
       "losslessDesc": "Conserve la qualité maximale des images et vecteurs",
       "compressBtn": "Compresser le document PDF",
@@ -730,7 +1076,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "merge": {
       "queueTitle": "File d'attente des documents",
-      "queueDesc": "Les fichiers sont fusionnés de haut en bas. Utilisez les flèches pour réordonner.",
+      "queueDesc": "Les fichiers sont fusionnés de haut en bas. Faites-les glisser ou utilisez les flèches pour les réordonner.",
       "clearAll": "Tout effacer",
       "mergeBtn": "Fusionner les PDF",
       "merging": "Fusion des documents en cours...",
@@ -756,15 +1102,105 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "scan": {
       "takePhoto": "Prendre une photo",
-      "takePhotoDesc": "Utilisez la caméra de votre téléphone ou webcam avec détection d'objectif",
+      "takePhotoDesc": "Avec l'appareil photo du téléphone ou une webcam",
       "uploadImage": "Importer une image",
-      "uploadImageDesc": "Sélectionnez un reçu, facture ou document existant en JPG, PNG ou WebP",
-      "exportBtn": "Exporter le PDF combiné",
+      "uploadImageDesc": "Choisissez une ou plusieurs photos : JPG, PNG, WebP ou HEIC",
+      "exportBtn": "Télécharger le PDF",
       "exporting": "Création du PDF...",
       "addPage": "Ajouter une autre page",
       "filterClean": "N&B net",
       "filterColor": "Couleur vive",
-      "filterOriginal": "Original"
+      "filterOriginal": "Original",
+      "filterGray": "Niveaux de gris",
+      "cornersHint": "Vérifiez les quatre coins. Faites glisser un repère s'il n'est pas sur le coin de la page.",
+      "findEdges": "Trouver les bords",
+      "wholePhoto": "Photo entière",
+      "corner": "Coin",
+      "badCorners": "Les coins se croisent. Replacez-les autour de la page.",
+      "next": "Suivant",
+      "working": "Traitement...",
+      "failed": "Cette photo n'a pas pu être traitée. Réessayez ou utilisez une autre photo.",
+      "strength": "Intensité",
+      "lighter": "Plus clair",
+      "darker": "Plus foncé",
+      "turn": "Pivoter",
+      "adjust": "Coins",
+      "earlier": "Déplacer avant",
+      "later": "Déplacer après",
+      "backToPages": "Retour à vos pages ({count})",
+      "camera": "Appareil photo",
+      "cameraFailed": "L'appareil photo n'a pas pu être ouvert. Autorisez l'accès dans votre navigateur ou importez une photo."
+    },
+    "edit": {
+      "text": "Texte",
+      "links": "Liens",
+      "forms": "Formulaires",
+      "images": "Images",
+      "sign": "Signer",
+      "whiteout": "Masquer",
+      "annotate": "Annoter",
+      "shapes": "Formes",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "editText": "Modifier ou ajouter du texte",
+      "findReplace": "Rechercher et remplacer",
+      "check": "Coche",
+      "cross": "Croix",
+      "dot": "Point",
+      "textField": "Champ de texte",
+      "highlight": "Surligner",
+      "strike": "Barrer",
+      "underline": "Souligner",
+      "freehand": "Dessin à main levée",
+      "rect": "Rectangle",
+      "ellipse": "Ellipse",
+      "line": "Ligne",
+      "arrow": "Flèche",
+      "find": "Rechercher",
+      "replaceWith": "Remplacer par",
+      "matchCase": "Respecter la casse",
+      "replaceOne": "Remplacer",
+      "replaceAll": "Tout remplacer",
+      "noMatches": "Aucun résultat",
+      "reading": "Lecture de la page {n} sur {total}",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "previousPage": "Page précédente",
+      "nextPage": "Page suivante",
+      "closePdf": "Fermer le PDF",
+      "font": "Police",
+      "originalFont": "Police d'origine",
+      "size": "Taille",
+      "color": "Couleur",
+      "bold": "Gras",
+      "italic": "Italique",
+      "thickness": "Épaisseur du trait",
+      "move": "Glisser pour déplacer",
+      "duplicate": "Dupliquer",
+      "remove": "Supprimer",
+      "linkAddress": "Adresse du lien",
+      "typeHere": "Écrivez ici",
+      "hintText": "Cliquez sur un texte pour le modifier. Cliquez sur un espace vide pour ajouter du texte.",
+      "hintDraw": "Faites glisser sur la page. Cliquez sur un élément ajouté pour le modifier.",
+      "hintMark": "Cliquez à l'endroit où placer la marque.",
+      "hintField": "Cliquez ou faites glisser là où l'on doit écrire.",
+      "hintLink": "Cliquez sur une ligne de texte ou faites glisser sur une zone pour y mettre un lien.",
+      "apply": "Appliquer les modifications",
+      "opening": "Ouverture du PDF...",
+      "openFailed": "Impossible d'ouvrir ce PDF.",
+      "needsPassword": "Ce PDF demande un mot de passe. Retirez-le avec l'outil « Déverrouiller un PDF », puis réessayez.",
+      "pageFailed": "Impossible d'afficher cette page. Fermez d'autres onglets et rouvrez le fichier.",
+      "saveFailed": "Impossible d'enregistrer le PDF.",
+      "download": "Télécharger à nouveau",
+      "saved": "Enregistré sous {name}.",
+      "scanNote": "Cette page est un scan : son texte fait partie de l'image. Vous pouvez le masquer et écrire par-dessus. Pour rendre le texte sélectionnable, utilisez l'outil Image en texte.",
+      "coveredNote": "Page {pages} : une partie du contenu supprimé n'a pu être que recouverte. Elle est cachée, mais reste dans le fichier.",
+      "signedNote": "Ce PDF avait une signature numérique. Toute modification l'invalide.",
+      "fieldNote": "Ces champs n'ont pas pu être remplis : {names}.",
+      "closeConfirm": "Fermer ce PDF ? Vos modifications ne sont pas enregistrées.",
+      "badPicture": "Impossible d'ouvrir cette image. Essayez un fichier JPG, PNG, WebP ou HEIC."
     },
     "sign": {
       "newSignature": "Nouvelle signature",
@@ -773,19 +1209,81 @@ export const DICTIONARY: Record<Language, Translations> = {
       "uploadTab": "Importer",
       "clearBtn": "Effacer",
       "signBtn": "Signer et télécharger le PDF",
-      "signing": "Application des signatures..."
+      "signing": "Application des signatures...",
+      "undoStroke": "Annuler le trait",
+      "namePlaceholder": "Votre nom",
+      "choosePicture": "Choisir une photo de votre signature",
+      "removePaper": "Supprimer le papier derrière l'encre",
+      "cancel": "Annuler",
+      "useSignature": "Utiliser la signature",
+      "emptySignature": "Rien à utiliser pour l'instant. Dessinez un peu plus.",
+      "badPicture": "Impossible d'ouvrir cette image. Essayez un fichier JPG, PNG, WebP ou HEIC.",
+      "insertSaved": "Insérer l'enregistrée",
+      "forgetSaved": "Supprimer la signature enregistrée",
+      "date": "Date",
+      "check": "Coche",
+      "watermark": "Filigrane sur chaque page (facultatif)",
+      "watermarkPlaceholder": "ex. BROUILLON ou CONFIDENTIEL",
+      "record": "Ajouter une page récapitulative",
+      "recordHint": "Une dernière page avec le nom du fichier, la date et l'empreinte SHA-256 du fichier d'origine. Ce n'est pas une signature avec certificat.",
+      "hintEmpty": "Ajoutez une signature, une date ou une coche sur cette page.",
+      "hintMove": "Faites glisser pour déplacer. Tirez le coin pour redimensionner.",
+      "fingerprint": "Empreinte SHA-256 du fichier signé. Elle change si quelqu'un modifie le fichier : gardez-la avec votre copie."
     },
     "convert": {
       "convertBtn": "Convertir en {format}",
       "converting": "Conversion en cours...",
-      "downloadBtn": "Télécharger le fichier converti"
+      "downloadBtn": "Télécharger le fichier converti",
+      "chooseFormat": "Sélectionnez le format de sortie",
+      "toPdfDesc": "Conserve pages, styles, images, tableaux et graphiques",
+      "wordDesc": "Texte, titres, tableaux, colonnes et images modifiables",
+      "excelDesc": "Tableaux en cellules, avec de vrais nombres et dates. Sans les images",
+      "slidesDesc": "Une diapositive par page, avec zones de texte modifiables et images",
+      "textDesc": "Le texte de chaque page dans l'ordre de lecture",
+      "flatLabel": "PDF aplati",
+      "flatDesc": "Les champs remplis font partie de la page (PDF/A non certifié)",
+      "opening": "Ouverture du fichier...",
+      "readingPage": "Lecture de la page {page} sur {total}...",
+      "loadingOcr": "Chargement du moteur OCR et des données de langue... {percent} %",
+      "ocrPage": "Page {page} sur {total} : lecture du texte de l'image (OCR)...",
+      "writing": "Création du fichier...",
+      "done": "Terminé. « {name} » est dans vos téléchargements.",
+      "ocrNote": "Pages lues par OCR ({languages}) : {pages}. Vérifiez ce texte.",
+      "unreadPicture": "Pages peu lisibles, conservées comme images : {pages}.",
+      "unreadText": "Pages peu lisibles : {pages}. Comparez-les avec le PDF.",
+      "skippedImages": "Images omises car les navigateurs ne lisent pas leur format (WMF, EMF ou TIFF) : {count}.",
+      "hiddenSlides": "Diapositives masquées omises : {count}.",
+      "noFields": "Ce PDF n'a aucun champ de formulaire : son apparence n'a pas changé.",
+      "oldFormat": "L'ancien format .{old} ne peut pas être ouvert ici. Ouvrez le fichier dans Microsoft Office ou LibreOffice, enregistrez-le en .{new}, puis convertissez ce fichier.",
+      "otherFormat": "Les fichiers .{ext} ne peuvent pas être ouverts ici. Enregistrez le fichier en .{new} dans son programme d'origine, puis convertissez ce fichier.",
+      "scanLanguage": "Langue des pages scannées",
+      "detectLanguage": "Détection automatique",
+      "scanHint": "Sert à lire le texte des scans et des images.",
+      "cancel": "Annuler"
     },
     "imagesToPdf": {
       "convertBtn": "Convertir les images en PDF",
       "converting": "Création du document PDF...",
       "pageSize": "Format de page",
       "fitImage": "Ajuster à l'image",
-      "standardA4": "Standard A4"
+      "standardA4": "Standard A4",
+      "orientation": "Orientation",
+      "auto": "Auto",
+      "portrait": "Portrait",
+      "landscape": "Paysage",
+      "margins": "Marges",
+      "none": "Aucune",
+      "small": "Petites",
+      "large": "Grandes",
+      "preview": "Aperçu",
+      "pageOf": "Page {n} sur {total}",
+      "order": "Faites glisser les images dans l'ordre voulu, ou utilisez les flèches.",
+      "opening": "Ouverture {n} sur {total}…",
+      "unreadable": "Impossible d'ouvrir {files}. Le fichier est endommagé ou n'est pas une image lisible par votre navigateur.",
+      "shrinking": "Réduction de l'image {n} sur {total} pour rester sous {size} Ko…",
+      "saved": "{name} enregistré. Pages : {count}. Taille : {size}.",
+      "under": "Il fait moins de {size} Ko.",
+      "missed": "Ce PDF n'a pas pu passer sous {limit} Ko. La plus petite version fait {size}. Essayez avec moins d'images."
     },
     "pdfToImages": {
       "convertBtn": "Convertir en images",
@@ -835,10 +1333,11 @@ export const DICTIONARY: Record<Language, Translations> = {
       guides: 'Guías',
       relatedGuides: 'Guías relacionadas',
       readGuide: 'Leer la guía',
-      suite: 'Herramientas PDF gratis',
+      suite: 'Herramientas PDF',
       popularUses: 'Usos populares',
       allTools: 'Todas las herramientas PDF',
       compressImage: 'Comprimir imagen',
+      compressImageDesc: "Reduce imágenes JPG, PNG, WebP y HEIC al tamaño exacto que pide un formulario.",
       unlockPdf: 'Desbloquear PDF',
       heicToJpg: 'HEIC a JPG',
       unlockPdfDesc: 'Quita la contraseña de un PDF que conoces o elimina las restricciones de impresión y copia.',
@@ -865,6 +1364,15 @@ export const DICTIONARY: Record<Language, Translations> = {
     "installApp": "Instalar app",
     "searchPlaceholder": "Buscar herramientas...",
     "pricing": "Precios"
+  },
+  "drop": {
+    "title": "Suelta tu archivo aquí",
+    "hint": "PDF, Word, Excel, PowerPoint, texto o imágenes. Después elige una herramienta.",
+    "button": "Elegir archivos",
+    "ready": "Estas herramientas pueden abrirlo:",
+    "change": "Cambiar",
+    "noTool": "Ninguna herramienta puede abrir estos archivos juntos. Prueba de uno en uno.",
+    "popular": "Popular"
   },
   "hero": {
     "titleStart": "Todas las herramientas PDF que necesitas,",
@@ -938,7 +1446,10 @@ export const DICTIONARY: Record<Language, Translations> = {
     "supportsSingle": "Admite un solo archivo hasta la capacidad de memoria de su navegador.",
     "supportsMultiple": "Admite múltiples archivos. Puede arrastrarlos juntos o seleccionarlos uno por uno.",
     "pasteHint": "También puede pegar directamente con Ctrl+V.",
-    "processedLocally": "Procesado localmente en la memoria del navegador"
+    "processedLocally": "Procesado localmente en la memoria del navegador",
+    "skipped": "Se omitió {files}. Esta herramienta abre: {types}.",
+    "damaged": "{files} está dañado o no es un PDF real, así que no se puede abrir.",
+    "locked": "{files} está protegido con contraseña. Quítala primero con Desbloquear PDF y vuelve a añadirlo."
   },
   "howItWorks": {
     "titleTemplate": "Cómo usar {tool} en 3 sencillos pasos",
@@ -1000,10 +1511,11 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Recomendado",
-      "recommendedDesc": "Comprime escaneos y conserva el texto seleccionable y los formularios",
+      "recommendedDesc": "Imágenes más ligeras y nítidas. Conserva texto, enlaces y formularios",
       "extreme": "Compresión máxima",
-      "extremeDesc": "Mayor compresión para escaneos sin texto seleccionable",
-      "targetMissed": "El resultado más pequeño ocupa {size}. Supera el límite de {limit}.",
+      "extremeDesc": "Archivo mínimo. Las imágenes pierden algo de detalle, el texto sigue nítido",
+      "targetMissed": "Este PDF no puede bajar de {limit} y seguir siendo legible. La versión más pequeña ocupa {size}. Dividirlo en partes puede ayudar.",
+      "flattened": "Para no superar este límite, las páginas se convirtieron en imágenes: el texto ya no se puede seleccionar ni buscar.",
       "lossless": "Sin pérdidas / Alta calidad",
       "losslessDesc": "Conserva la máxima fidelidad en imágenes y vectores",
       "compressBtn": "Comprimir documento PDF",
@@ -1013,7 +1525,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "merge": {
       "queueTitle": "Cola de documentos",
-      "queueDesc": "Los archivos se combinan de arriba hacia abajo. Use las flechas para ordenar.",
+      "queueDesc": "Los archivos se combinan de arriba hacia abajo. Arrástrelos o use las flechas para ordenarlos.",
       "clearAll": "Borrar todo",
       "mergeBtn": "Unir archivos PDF",
       "merging": "Uniendo documentos...",
@@ -1039,15 +1551,105 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "scan": {
       "takePhoto": "Tomar foto",
-      "takePhotoDesc": "Use la cámara de su móvil o webcam con detección de lente",
+      "takePhotoDesc": "Con la cámara del móvil o una webcam",
       "uploadImage": "Subir imagen",
-      "uploadImageDesc": "Seleccione una foto de recibo, factura o página en JPG, PNG o WebP",
-      "exportBtn": "Exportar PDF combinado",
+      "uploadImageDesc": "Elige una o varias fotos: JPG, PNG, WebP o HEIC",
+      "exportBtn": "Descargar PDF",
       "exporting": "Generando PDF...",
       "addPage": "Agregar otra página",
       "filterClean": "B/N nítido",
       "filterColor": "Color vivo",
-      "filterOriginal": "Original"
+      "filterOriginal": "Original",
+      "filterGray": "Escala de grises",
+      "cornersHint": "Comprueba las cuatro esquinas. Arrastra un punto si no está en la esquina de la página.",
+      "findEdges": "Buscar bordes",
+      "wholePhoto": "Foto completa",
+      "corner": "Esquina",
+      "badCorners": "Las esquinas se cruzan. Vuelve a colocarlas alrededor de la página.",
+      "next": "Siguiente",
+      "working": "Procesando...",
+      "failed": "No se pudo procesar esta foto. Inténtalo de nuevo o usa otra foto.",
+      "strength": "Intensidad",
+      "lighter": "Más claro",
+      "darker": "Más oscuro",
+      "turn": "Girar",
+      "adjust": "Esquinas",
+      "earlier": "Mover antes",
+      "later": "Mover después",
+      "backToPages": "Volver a tus páginas ({count})",
+      "camera": "Cámara",
+      "cameraFailed": "No se pudo abrir la cámara. Permite el acceso en tu navegador o sube una foto."
+    },
+    "edit": {
+      "text": "Texto",
+      "links": "Enlaces",
+      "forms": "Formularios",
+      "images": "Imágenes",
+      "sign": "Firmar",
+      "whiteout": "Tapar",
+      "annotate": "Anotar",
+      "shapes": "Formas",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "editText": "Editar o añadir texto",
+      "findReplace": "Buscar y reemplazar",
+      "check": "Marca de verificación",
+      "cross": "Cruz",
+      "dot": "Punto",
+      "textField": "Campo de texto",
+      "highlight": "Resaltar",
+      "strike": "Tachar",
+      "underline": "Subrayar",
+      "freehand": "Dibujo a mano alzada",
+      "rect": "Rectángulo",
+      "ellipse": "Elipse",
+      "line": "Línea",
+      "arrow": "Flecha",
+      "find": "Buscar",
+      "replaceWith": "Reemplazar por",
+      "matchCase": "Coincidir mayúsculas",
+      "replaceOne": "Reemplazar",
+      "replaceAll": "Reemplazar todo",
+      "noMatches": "Sin resultados",
+      "reading": "Leyendo la página {n} de {total}",
+      "previous": "Resultado anterior",
+      "next": "Resultado siguiente",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "previousPage": "Página anterior",
+      "nextPage": "Página siguiente",
+      "closePdf": "Cerrar PDF",
+      "font": "Fuente",
+      "originalFont": "Fuente original",
+      "size": "Tamaño",
+      "color": "Color",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "thickness": "Grosor de línea",
+      "move": "Arrastra para mover",
+      "duplicate": "Duplicar",
+      "remove": "Eliminar",
+      "linkAddress": "Dirección del enlace",
+      "typeHere": "Escribe aquí",
+      "hintText": "Haz clic en un texto para cambiarlo. Haz clic en un espacio vacío para añadir texto.",
+      "hintDraw": "Arrastra sobre la página. Haz clic en algo que añadiste para cambiarlo.",
+      "hintMark": "Haz clic donde debe ir la marca.",
+      "hintField": "Haz clic o arrastra donde se debe escribir.",
+      "hintLink": "Haz clic en una línea de texto o arrastra sobre una zona para enlazarla.",
+      "apply": "Aplicar cambios",
+      "opening": "Abriendo el PDF...",
+      "openFailed": "No se pudo abrir este PDF.",
+      "needsPassword": "Este PDF pide una contraseña. Quítala con la herramienta Desbloquear PDF y vuelve a intentarlo.",
+      "pageFailed": "No se pudo mostrar esta página. Cierra otras pestañas y vuelve a abrir el archivo.",
+      "saveFailed": "No se pudo guardar el PDF.",
+      "download": "Descargar de nuevo",
+      "saved": "Guardado como {name}.",
+      "scanNote": "Esta página es un escaneo, así que su texto forma parte de la imagen. Puedes taparlo y escribir encima. Para poder buscar en el texto, usa la herramienta Imagen a texto.",
+      "coveredNote": "En la página {pages}, parte de lo que eliminaste solo se pudo tapar. No se ve, pero sigue en el archivo.",
+      "signedNote": "Este PDF tenía una firma digital. Cualquier cambio la invalida.",
+      "fieldNote": "No se pudieron rellenar estos campos: {names}.",
+      "closeConfirm": "¿Cerrar este PDF? Tus cambios no se han guardado.",
+      "badPicture": "No se pudo abrir esta imagen. Prueba con un archivo JPG, PNG, WebP o HEIC."
     },
     "sign": {
       "newSignature": "Nueva firma",
@@ -1056,19 +1658,81 @@ export const DICTIONARY: Record<Language, Translations> = {
       "uploadTab": "Subir",
       "clearBtn": "Borrar",
       "signBtn": "Firmar y descargar PDF",
-      "signing": "Aplicando firmas..."
+      "signing": "Aplicando firmas...",
+      "undoStroke": "Deshacer",
+      "namePlaceholder": "Tu nombre",
+      "choosePicture": "Elegir una foto de tu firma",
+      "removePaper": "Quitar el papel detrás de la tinta",
+      "cancel": "Cancelar",
+      "useSignature": "Usar firma",
+      "emptySignature": "Todavía no hay nada que usar. Dibuja un poco más.",
+      "badPicture": "No se pudo abrir esta imagen. Prueba con un archivo JPG, PNG, WebP o HEIC.",
+      "insertSaved": "Insertar guardada",
+      "forgetSaved": "Eliminar la firma guardada",
+      "date": "Fecha",
+      "check": "Marca de verificación",
+      "watermark": "Marca de agua en todas las páginas (opcional)",
+      "watermarkPlaceholder": "p. ej. BORRADOR o CONFIDENCIAL",
+      "record": "Añadir una página de registro",
+      "recordHint": "Una última página con el nombre del archivo, la fecha y la huella SHA-256 del archivo original. No es una firma con certificado.",
+      "hintEmpty": "Añade una firma, una fecha o una marca a esta página.",
+      "hintMove": "Arrastra para mover. Tira de la esquina para cambiar el tamaño.",
+      "fingerprint": "Huella SHA-256 del archivo firmado. Cambia si alguien modifica el archivo, así que guárdala con tu copia."
     },
     "convert": {
       "convertBtn": "Convertir a {format}",
       "converting": "Convirtiendo archivo...",
-      "downloadBtn": "Descargar archivo convertido"
+      "downloadBtn": "Descargar archivo convertido",
+      "chooseFormat": "Selecciona el formato de salida",
+      "toPdfDesc": "Conserva páginas, estilos, imágenes, tablas y gráficos",
+      "wordDesc": "Texto, títulos, tablas, columnas e imágenes editables",
+      "excelDesc": "Tablas en celdas con números y fechas reales. Sin las imágenes",
+      "slidesDesc": "Una diapositiva por página, con cuadros de texto editables e imágenes",
+      "textDesc": "El texto de cada página en orden de lectura",
+      "flatLabel": "PDF aplanado",
+      "flatDesc": "Los campos rellenados pasan a formar parte de la página (no es PDF/A certificado)",
+      "opening": "Abriendo el archivo...",
+      "readingPage": "Leyendo la página {page} de {total}...",
+      "loadingOcr": "Cargando el motor OCR y los datos de idioma... {percent} %",
+      "ocrPage": "Página {page} de {total}: leyendo el texto de la imagen (OCR)...",
+      "writing": "Creando el archivo...",
+      "done": "Listo. \"{name}\" está en tus descargas.",
+      "ocrNote": "Páginas leídas con OCR ({languages}): {pages}. Revisa ese texto.",
+      "unreadPicture": "Páginas poco legibles que quedan como imagen: {pages}.",
+      "unreadText": "Páginas poco legibles: {pages}. Compáralas con el PDF.",
+      "skippedImages": "Imágenes omitidas porque los navegadores no abren su formato (WMF, EMF o TIFF): {count}.",
+      "hiddenSlides": "Diapositivas ocultas omitidas: {count}.",
+      "noFields": "Este PDF no tiene campos de formulario, así que su aspecto no cambia.",
+      "oldFormat": "Los archivos en el antiguo formato .{old} no se pueden abrir aquí. Ábrelo en Microsoft Office o LibreOffice, guárdalo como .{new} y convierte ese archivo.",
+      "otherFormat": "Los archivos .{ext} no se pueden abrir aquí. Guárdalo como .{new} en el programa con el que lo creaste y convierte ese archivo.",
+      "scanLanguage": "Idioma de las páginas escaneadas",
+      "detectLanguage": "Detectar automáticamente",
+      "scanHint": "Sirve para leer el texto de escaneos e imágenes.",
+      "cancel": "Cancelar"
     },
     "imagesToPdf": {
       "convertBtn": "Convertir imágenes a PDF",
       "converting": "Creando PDF...",
       "pageSize": "Tamaño de página",
       "fitImage": "Ajustar a imagen",
-      "standardA4": "Estándar A4"
+      "standardA4": "Estándar A4",
+      "orientation": "Orientación",
+      "auto": "Auto",
+      "portrait": "Vertical",
+      "landscape": "Horizontal",
+      "margins": "Márgenes",
+      "none": "Ninguno",
+      "small": "Pequeños",
+      "large": "Grandes",
+      "preview": "Vista previa",
+      "pageOf": "Página {n} de {total}",
+      "order": "Arrastra las imágenes para ordenarlas o usa las flechas.",
+      "opening": "Abriendo {n} de {total}…",
+      "unreadable": "No se pudo abrir {files}. El archivo está dañado o no es una imagen que tu navegador pueda leer.",
+      "shrinking": "Reduciendo la imagen {n} de {total} para no pasar de {size} KB…",
+      "saved": "{name} guardado. Páginas: {count}. Tamaño: {size}.",
+      "under": "Pesa menos de {size} KB.",
+      "missed": "Este PDF no pudo bajar de {limit} KB. La versión más pequeña pesa {size}. Prueba con menos imágenes."
     },
     "pdfToImages": {
       "convertBtn": "Convertir a imágenes",
@@ -1118,10 +1782,11 @@ export const DICTIONARY: Record<Language, Translations> = {
       guides: 'Руководства',
       relatedGuides: 'Полезные руководства',
       readGuide: 'Читать',
-      suite: 'Бесплатные инструменты PDF',
+      suite: 'Инструменты PDF',
       popularUses: 'Популярные сценарии',
       allTools: 'Все инструменты PDF',
       compressImage: 'Сжать изображение',
+      compressImageDesc: "Уменьшает JPG, PNG, WebP и HEIC до точного размера, который требует форма.",
       unlockPdf: 'Снять пароль с PDF',
       heicToJpg: 'HEIC в JPG',
       unlockPdfDesc: 'Снимите известный вам пароль с PDF или ограничения на печать и копирование.',
@@ -1145,9 +1810,18 @@ export const DICTIONARY: Record<Language, Translations> = {
     "watermark": "Водяные знаки",
     "sanitize": "Очистить метаданные",
     "allTools": "Все инструменты",
-    "installApp": "Установить приложение",
+    "installApp": "Установить",
     "searchPlaceholder": "Поиск инструментов...",
     "pricing": "Тарифы"
+  },
+  "drop": {
+    "title": "Перетащите файл сюда",
+    "hint": "PDF, Word, Excel, PowerPoint, текст или изображения. Затем выберите инструмент.",
+    "button": "Выбрать файлы",
+    "ready": "Его могут открыть эти инструменты:",
+    "change": "Изменить",
+    "noTool": "Ни один инструмент не открывает эти файлы вместе. Попробуйте по одному.",
+    "popular": "Популярно"
   },
   "hero": {
     "titleStart": "Все необходимые инструменты PDF,",
@@ -1221,7 +1895,10 @@ export const DICTIONARY: Record<Language, Translations> = {
     "supportsSingle": "Поддерживает один файл в пределах памяти вашего браузера.",
     "supportsMultiple": "Поддерживает несколько файлов. Можно перетащить сразу несколько или добавлять по одному.",
     "pasteHint": "Также можно вставить напрямую сочетанием Ctrl+V.",
-    "processedLocally": "Обработка локально в памяти браузера"
+    "processedLocally": "Обработка локально в памяти браузера",
+    "skipped": "Пропущено: {files}. Этот инструмент открывает: {types}.",
+    "damaged": "{files}: файл повреждён или это не настоящий PDF, поэтому его нельзя открыть.",
+    "locked": "{files}: файл защищён паролем. Сначала снимите пароль инструментом «Разблокировать PDF», затем добавьте файл снова."
   },
   "howItWorks": {
     "titleTemplate": "Как использовать {tool} за 3 простых шага",
@@ -1283,10 +1960,11 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "Рекомендуемый",
-      "recommendedDesc": "Сжимает сканы и сохраняет выделяемый текст и заполняемые формы",
+      "recommendedDesc": "Картинки легче, но чёткие. Текст, ссылки и формы сохраняются",
       "extreme": "Максимальное сжатие",
-      "extremeDesc": "Усиленное сжатие сканов без выделяемого текста",
-      "targetMissed": "Минимальный размер — {size}. Это больше лимита {limit}.",
+      "extremeDesc": "Минимальный размер. Картинки теряют часть деталей, текст остаётся чётким",
+      "targetMissed": "Этот PDF не уменьшить до {limit} так, чтобы его можно было прочитать. Самый маленький вариант: {size}. Попробуйте разделить файл на части.",
+      "flattened": "Чтобы уложиться в лимит, страницы превращены в картинки: текст больше нельзя выделить или найти поиском.",
       "lossless": "Без потерь / Высокое качество",
       "losslessDesc": "Максимальное сохранение графики и векторных шрифтов",
       "compressBtn": "Сжать документ PDF",
@@ -1296,7 +1974,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "merge": {
       "queueTitle": "Очередь документов",
-      "queueDesc": "Файлы объединяются сверху вниз. Используйте стрелки для изменения порядка.",
+      "queueDesc": "Файлы объединяются сверху вниз. Перетащите их или используйте стрелки, чтобы изменить порядок.",
       "clearAll": "Очистить все",
       "mergeBtn": "Объединить файлы PDF",
       "merging": "Объединение документов...",
@@ -1322,15 +2000,105 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "scan": {
       "takePhoto": "Сделать фото",
-      "takePhotoDesc": "Используйте камеру телефона или веб-камеру с автовыбором объектива",
+      "takePhotoDesc": "Камерой телефона или веб-камерой",
       "uploadImage": "Загрузить фото",
-      "uploadImageDesc": "Выберите снимок квитанции, счета или документа в JPG, PNG или WebP",
-      "exportBtn": "Экспорт в один PDF",
+      "uploadImageDesc": "Выберите одно или несколько фото: JPG, PNG, WebP или HEIC",
+      "exportBtn": "Скачать PDF",
       "exporting": "Создание PDF...",
       "addPage": "Добавить еще страницу",
       "filterClean": "Четкий Ч/Б",
       "filterColor": "Яркий цвет",
-      "filterOriginal": "Оригинал"
+      "filterOriginal": "Оригинал",
+      "filterGray": "Оттенки серого",
+      "cornersHint": "Проверьте четыре угла. Перетащите метку, если она не на углу страницы.",
+      "findEdges": "Найти края",
+      "wholePhoto": "Всё фото",
+      "corner": "Угол",
+      "badCorners": "Углы пересекаются. Верните их вокруг страницы.",
+      "next": "Далее",
+      "working": "Обработка...",
+      "failed": "Не удалось обработать это фото. Попробуйте ещё раз или выберите другое.",
+      "strength": "Насыщенность",
+      "lighter": "Светлее",
+      "darker": "Темнее",
+      "turn": "Повернуть",
+      "adjust": "Углы",
+      "earlier": "Переместить раньше",
+      "later": "Переместить позже",
+      "backToPages": "К вашим страницам ({count})",
+      "camera": "Камера",
+      "cameraFailed": "Не удалось открыть камеру. Разрешите доступ в браузере или загрузите фото."
+    },
+    "edit": {
+      "text": "Текст",
+      "links": "Ссылки",
+      "forms": "Формы",
+      "images": "Изображения",
+      "sign": "Подпись",
+      "whiteout": "Замазать",
+      "annotate": "Пометки",
+      "shapes": "Фигуры",
+      "undo": "Отменить",
+      "redo": "Повторить",
+      "editText": "Изменить или добавить текст",
+      "findReplace": "Найти и заменить",
+      "check": "Галочка",
+      "cross": "Крестик",
+      "dot": "Точка",
+      "textField": "Текстовое поле",
+      "highlight": "Выделить цветом",
+      "strike": "Зачеркнуть",
+      "underline": "Подчеркнуть",
+      "freehand": "Рисовать от руки",
+      "rect": "Прямоугольник",
+      "ellipse": "Эллипс",
+      "line": "Линия",
+      "arrow": "Стрелка",
+      "find": "Найти",
+      "replaceWith": "Заменить на",
+      "matchCase": "Учитывать регистр",
+      "replaceOne": "Заменить",
+      "replaceAll": "Заменить все",
+      "noMatches": "Ничего не найдено",
+      "reading": "Чтение страницы {n} из {total}",
+      "previous": "Предыдущее совпадение",
+      "next": "Следующее совпадение",
+      "zoomIn": "Увеличить",
+      "zoomOut": "Уменьшить",
+      "previousPage": "Предыдущая страница",
+      "nextPage": "Следующая страница",
+      "closePdf": "Закрыть PDF",
+      "font": "Шрифт",
+      "originalFont": "Исходный шрифт",
+      "size": "Размер",
+      "color": "Цвет",
+      "bold": "Полужирный",
+      "italic": "Курсив",
+      "thickness": "Толщина линии",
+      "move": "Потяните, чтобы переместить",
+      "duplicate": "Дублировать",
+      "remove": "Удалить",
+      "linkAddress": "Адрес ссылки",
+      "typeHere": "Введите текст",
+      "hintText": "Нажмите на текст, чтобы изменить его. Нажмите на пустое место, чтобы добавить новый.",
+      "hintDraw": "Проведите по странице. Нажмите на добавленный элемент, чтобы изменить его.",
+      "hintMark": "Нажмите туда, где должна быть отметка.",
+      "hintField": "Нажмите или проведите там, где нужно вводить текст.",
+      "hintLink": "Нажмите на строку текста или выделите область, чтобы добавить ссылку.",
+      "apply": "Применить изменения",
+      "opening": "Открываем PDF...",
+      "openFailed": "Не удалось открыть этот PDF.",
+      "needsPassword": "Этот PDF защищён паролем. Снимите пароль инструментом «Снять пароль с PDF» и попробуйте снова.",
+      "pageFailed": "Не удалось показать страницу. Закройте другие вкладки и откройте файл снова.",
+      "saveFailed": "Не удалось сохранить PDF.",
+      "download": "Скачать ещё раз",
+      "saved": "Сохранено как {name}.",
+      "scanNote": "Эта страница - скан, её текст является частью изображения. Его можно замазать и написать поверх. Чтобы текст можно было искать, используйте инструмент распознавания текста.",
+      "coveredNote": "На странице {pages} часть удалённого удалось только закрыть. Она не видна, но осталась в файле.",
+      "signedNote": "В этом PDF была цифровая подпись. Любое изменение делает её недействительной.",
+      "fieldNote": "Не удалось заполнить поля: {names}.",
+      "closeConfirm": "Закрыть этот PDF? Изменения не сохранены.",
+      "badPicture": "Не удалось открыть изображение. Попробуйте файл JPG, PNG, WebP или HEIC."
     },
     "sign": {
       "newSignature": "Новая подпись",
@@ -1339,19 +2107,81 @@ export const DICTIONARY: Record<Language, Translations> = {
       "uploadTab": "Загрузить",
       "clearBtn": "Очистить",
       "signBtn": "Подписать и скачать PDF",
-      "signing": "Добавление подписей..."
+      "signing": "Добавление подписей...",
+      "undoStroke": "Отменить штрих",
+      "namePlaceholder": "Ваше имя",
+      "choosePicture": "Выбрать фото подписи",
+      "removePaper": "Убрать бумагу за чернилами",
+      "cancel": "Отмена",
+      "useSignature": "Использовать подпись",
+      "emptySignature": "Пока использовать нечего. Нарисуйте ещё немного.",
+      "badPicture": "Не удалось открыть изображение. Попробуйте файл JPG, PNG, WebP или HEIC.",
+      "insertSaved": "Вставить сохранённую",
+      "forgetSaved": "Удалить сохранённую подпись",
+      "date": "Дата",
+      "check": "Галочка",
+      "watermark": "Водяной знак на каждой странице (необязательно)",
+      "watermarkPlaceholder": "напр. ЧЕРНОВИК или КОНФИДЕНЦИАЛЬНО",
+      "record": "Добавить страницу с данными о подписании",
+      "recordHint": "Последняя страница с именем файла, датой и отпечатком SHA-256 исходного файла. Это не подпись с сертификатом.",
+      "hintEmpty": "Добавьте на страницу подпись, дату или галочку.",
+      "hintMove": "Перетащите, чтобы переместить. Потяните за угол, чтобы изменить размер.",
+      "fingerprint": "Отпечаток SHA-256 подписанного файла. Он изменится, если файл кто-то изменит, поэтому храните его вместе с копией."
     },
     "convert": {
       "convertBtn": "Конвертировать в {format}",
       "converting": "Конвертация файла...",
-      "downloadBtn": "Скачать готовый файл"
+      "downloadBtn": "Скачать готовый файл",
+      "chooseFormat": "Выберите выходной формат",
+      "toPdfDesc": "Сохраняет страницы, стили, картинки, таблицы и диаграммы",
+      "wordDesc": "Редактируемый текст, заголовки, таблицы, колонки и картинки",
+      "excelDesc": "Таблицы в ячейках с настоящими числами и датами. Без картинок",
+      "slidesDesc": "Один слайд на страницу: редактируемый текст и картинки",
+      "textDesc": "Текст каждой страницы в порядке чтения",
+      "flatLabel": "PDF без полей",
+      "flatDesc": "Заполненные поля становятся частью страницы (без сертификата PDF/A)",
+      "opening": "Открываем файл...",
+      "readingPage": "Читаем страницу {page} из {total}...",
+      "loadingOcr": "Загружаем движок OCR и языковые данные... {percent}%",
+      "ocrPage": "Страница {page} из {total}: распознаём текст на картинке (OCR)...",
+      "writing": "Создаём файл...",
+      "done": "Готово. Файл «{name}» в загрузках.",
+      "ocrNote": "Страницы, прочитанные через OCR ({languages}): {pages}. Проверьте этот текст.",
+      "unreadPicture": "Плохо читаемые страницы остались картинками: {pages}.",
+      "unreadText": "Плохо читаемые страницы: {pages}. Сверьте их с PDF.",
+      "skippedImages": "Пропущены картинки, формат которых браузеры не открывают (WMF, EMF или TIFF): {count}.",
+      "hiddenSlides": "Пропущены скрытые слайды: {count}.",
+      "noFields": "В этом PDF нет полей формы, поэтому его вид не изменился.",
+      "oldFormat": "Файлы старого формата .{old} здесь не открываются. Откройте файл в Microsoft Office или LibreOffice, сохраните как .{new} и конвертируйте его.",
+      "otherFormat": "Файлы .{ext} здесь не открываются. Сохраните файл как .{new} в исходной программе и конвертируйте его.",
+      "scanLanguage": "Язык отсканированных страниц",
+      "detectLanguage": "Определять автоматически",
+      "scanHint": "Нужен для чтения текста на сканах и картинках.",
+      "cancel": "Отмена"
     },
     "imagesToPdf": {
       "convertBtn": "Преобразовать в PDF",
       "converting": "Создание документа PDF...",
       "pageSize": "Размер страницы",
       "fitImage": "По размеру фото",
-      "standardA4": "Стандартный A4"
+      "standardA4": "Стандартный A4",
+      "orientation": "Ориентация",
+      "auto": "Авто",
+      "portrait": "Книжная",
+      "landscape": "Альбомная",
+      "margins": "Поля",
+      "none": "Нет",
+      "small": "Узкие",
+      "large": "Широкие",
+      "preview": "Просмотр",
+      "pageOf": "Страница {n} из {total}",
+      "order": "Перетащите изображения в нужном порядке или используйте стрелки.",
+      "opening": "Открываем {n} из {total}…",
+      "unreadable": "Не удалось открыть: {files}. Файл повреждён или браузер не читает такие изображения.",
+      "shrinking": "Уменьшаем изображение {n} из {total}, чтобы уложиться в {size} КБ…",
+      "saved": "Сохранено: {name}. Страниц: {count}. Размер: {size}.",
+      "under": "Это меньше {size} КБ.",
+      "missed": "Не удалось сделать PDF меньше {limit} КБ. Самый маленький вариант: {size}. Возьмите меньше изображений."
     },
     "pdfToImages": {
       "convertBtn": "Преобразовать в изображения",
@@ -1405,6 +2235,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       popularUses: 'استخدامات شائعة',
       allTools: 'جميع أدوات PDF',
       compressImage: 'ضغط الصور',
+      compressImageDesc: "صغّر صور JPG وPNG وWebP وHEIC إلى الحجم المطلوب في النموذج بالضبط.",
       unlockPdf: 'فتح قفل PDF',
       heicToJpg: 'تحويل HEIC إلى JPG',
       unlockPdfDesc: 'أزل كلمة مرور ملف PDF تعرفها، أو ارفع قيود الطباعة والنسخ.',
@@ -1431,6 +2262,15 @@ export const DICTIONARY: Record<Language, Translations> = {
     "installApp": "تثبيت التطبيق",
     "searchPlaceholder": "البحث عن أدوات...",
     "pricing": "الأسعار"
+  },
+  "drop": {
+    "title": "أفلت ملفك هنا",
+    "hint": "ملفات PDF أو Word أو Excel أو PowerPoint أو نصوص أو صور. ثم اختر أداة.",
+    "button": "اختر الملفات",
+    "ready": "يمكن لهذه الأدوات فتحه:",
+    "change": "تغيير",
+    "noTool": "لا توجد أداة تفتح هذه الملفات معًا. جرّبها واحدًا تلو الآخر.",
+    "popular": "شائع"
   },
   "hero": {
     "titleStart": "كل أدوات PDF التي تحتاجها،",
@@ -1504,7 +2344,10 @@ export const DICTIONARY: Record<Language, Translations> = {
     "supportsSingle": "يدعم ملفاً واحداً حتى سعة ذاكرة المتصفح المتوفرة.",
     "supportsMultiple": "يدعم عدة ملفات معاً. يمكنك سحبها دفعة واحدة أو إضافتها واحداً تلو الآخر.",
     "pasteHint": "يمكنك أيضاً اللصق مباشرة باستخدام اختصار Ctrl+V.",
-    "processedLocally": "تتم المعالجة محلياً داخل ذاكرة المتصفح"
+    "processedLocally": "تتم المعالجة محلياً داخل ذاكرة المتصفح",
+    "skipped": "تم تخطي {files}. تفتح هذه الأداة: {types}.",
+    "damaged": "{files} تالف أو ليس ملف PDF حقيقيًا، لذلك لا يمكن فتحه.",
+    "locked": "{files} محمي بكلمة مرور. أزل كلمة المرور أولًا بأداة فتح قفل PDF ثم أضفه من جديد."
   },
   "howItWorks": {
     "titleTemplate": "كيفية استخدام {tool} في 3 خطوات بسيطة",
@@ -1566,10 +2409,11 @@ export const DICTIONARY: Record<Language, Translations> = {
   "toolUi": {
     "compress": {
       "recommended": "موصى به",
-      "recommendedDesc": "يضغط الصفحات الممسوحة ويحافظ على النص القابل للتحديد والنماذج",
+      "recommendedDesc": "صور أخف وواضحة، مع الحفاظ على النص والروابط والنماذج",
       "extreme": "أقصى ضغط",
-      "extremeDesc": "ضغط أقوى للصفحات الممسوحة دون نص قابل للتحديد",
-      "targetMissed": "أصغر حجم أمكن الوصول إليه هو {size}، وهو يتجاوز الحد {limit}.",
+      "extremeDesc": "أصغر ملف. تفقد الصور بعض التفاصيل ويبقى النص واضحا",
+      "targetMissed": "لا يمكن تصغير هذا الملف إلى أقل من {limit} مع بقائه مقروءًا. أصغر نسخة حجمها {size}. قد يساعد تقسيمه إلى أجزاء.",
+      "flattened": "للوصول إلى هذا الحجم تم تحويل الصفحات إلى صور، لذلك لم يعد بالإمكان تحديد النص أو البحث فيه.",
       "lossless": "بدون فقدان الجودة",
       "losslessDesc": "الحفاظ على أعلى جودة للمتجهات والرسومات والخطوط",
       "compressBtn": "ضغط مستند PDF",
@@ -1579,7 +2423,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "merge": {
       "queueTitle": "قائمة المستندات",
-      "queueDesc": "يتم دمج الملفات من الأعلى إلى الأسفل. استخدم الأسهم لإعادة الترتيب.",
+      "queueDesc": "يتم دمج الملفات من الأعلى إلى الأسفل. اسحبها أو استخدم الأسهم لإعادة الترتيب.",
       "clearAll": "مسح الكل",
       "mergeBtn": "دمج ملفات PDF",
       "merging": "جاري دمج المستندات...",
@@ -1605,15 +2449,105 @@ export const DICTIONARY: Record<Language, Translations> = {
     },
     "scan": {
       "takePhoto": "التقاط صورة",
-      "takePhotoDesc": "استخدم كاميرا هاتفك أو الويب مع التحديد التلقائي للعدسة",
+      "takePhotoDesc": "استخدم كاميرا الهاتف أو كاميرا الويب",
       "uploadImage": "رفع صورة",
-      "uploadImageDesc": "اختر صورة فاتورة أو إيصال أو وثيقة موجودة بصيغة JPG أو PNG أو WebP",
-      "exportBtn": "تصدير ملف PDF المجمع",
+      "uploadImageDesc": "اختر صورة أو أكثر: JPG أو PNG أو WebP أو HEIC",
+      "exportBtn": "تنزيل PDF",
       "exporting": "جاري إنشاء ملف PDF...",
       "addPage": "إضافة صفحة أخرى",
       "filterClean": "أبيض وأسود نقي",
       "filterColor": "ألوان واضحة",
-      "filterOriginal": "الصورة الأصلية"
+      "filterOriginal": "الصورة الأصلية",
+      "filterGray": "تدرج رمادي",
+      "cornersHint": "تحقق من الزوايا الأربع. اسحب العلامة إذا لم تكن على زاوية الصفحة.",
+      "findEdges": "البحث عن الحواف",
+      "wholePhoto": "الصورة كاملة",
+      "corner": "زاوية",
+      "badCorners": "الزوايا متقاطعة. أعدها حول الصفحة.",
+      "next": "التالي",
+      "working": "جارٍ المعالجة...",
+      "failed": "تعذرت معالجة هذه الصورة. حاول مرة أخرى أو استخدم صورة أخرى.",
+      "strength": "الشدة",
+      "lighter": "أفتح",
+      "darker": "أغمق",
+      "turn": "تدوير",
+      "adjust": "الزوايا",
+      "earlier": "نقل للأمام",
+      "later": "نقل للخلف",
+      "backToPages": "العودة إلى صفحاتك ({count})",
+      "camera": "الكاميرا",
+      "cameraFailed": "تعذر فتح الكاميرا. اسمح بالوصول إليها في المتصفح أو ارفع صورة."
+    },
+    "edit": {
+      "text": "نص",
+      "links": "روابط",
+      "forms": "نماذج",
+      "images": "صور",
+      "sign": "توقيع",
+      "whiteout": "إخفاء",
+      "annotate": "تعليقات",
+      "shapes": "أشكال",
+      "undo": "تراجع",
+      "redo": "إعادة",
+      "editText": "تعديل نص أو إضافته",
+      "findReplace": "بحث واستبدال",
+      "check": "علامة صح",
+      "cross": "علامة خطأ",
+      "dot": "نقطة",
+      "textField": "حقل نص",
+      "highlight": "تظليل",
+      "strike": "يتوسطه خط",
+      "underline": "تسطير",
+      "freehand": "رسم حر",
+      "rect": "مستطيل",
+      "ellipse": "شكل بيضاوي",
+      "line": "خط",
+      "arrow": "سهم",
+      "find": "بحث",
+      "replaceWith": "استبدال بـ",
+      "matchCase": "مطابقة حالة الأحرف",
+      "replaceOne": "استبدال",
+      "replaceAll": "استبدال الكل",
+      "noMatches": "لا توجد نتائج",
+      "reading": "قراءة الصفحة {n} من {total}",
+      "previous": "النتيجة السابقة",
+      "next": "النتيجة التالية",
+      "zoomIn": "تكبير",
+      "zoomOut": "تصغير",
+      "previousPage": "الصفحة السابقة",
+      "nextPage": "الصفحة التالية",
+      "closePdf": "إغلاق الملف",
+      "font": "الخط",
+      "originalFont": "الخط الأصلي",
+      "size": "الحجم",
+      "color": "اللون",
+      "bold": "غامق",
+      "italic": "مائل",
+      "thickness": "سماكة الخط",
+      "move": "اسحب للتحريك",
+      "duplicate": "تكرار",
+      "remove": "حذف",
+      "linkAddress": "عنوان الرابط",
+      "typeHere": "اكتب هنا",
+      "hintText": "انقر على أي نص لتعديله. انقر على مكان فارغ لإضافة نص جديد.",
+      "hintDraw": "اسحب على الصفحة. انقر على عنصر أضفته لتعديله.",
+      "hintMark": "انقر حيث تريد وضع العلامة.",
+      "hintField": "انقر أو اسحب في المكان المخصص للكتابة.",
+      "hintLink": "انقر على سطر نص أو اسحب فوق منطقة لإضافة رابط إليها.",
+      "apply": "تطبيق التعديلات",
+      "opening": "جارٍ فتح الملف...",
+      "openFailed": "تعذر فتح هذا الملف.",
+      "needsPassword": "هذا الملف يطلب كلمة مرور. أزلها بأداة فتح قفل PDF ثم حاول مرة أخرى.",
+      "pageFailed": "تعذر عرض هذه الصفحة. أغلق علامات تبويب أخرى وافتح الملف من جديد.",
+      "saveFailed": "تعذر حفظ الملف.",
+      "download": "تنزيل مرة أخرى",
+      "saved": "تم الحفظ باسم {name}.",
+      "scanNote": "هذه الصفحة ممسوحة ضوئيًا، لذا فإن نصها جزء من الصورة. يمكنك إخفاؤه والكتابة فوقه. لجعل النص قابلاً للبحث استخدم أداة استخراج النص من الصور.",
+      "coveredNote": "في الصفحة {pages} جزء مما حذفته أمكن تغطيته فقط. لن يظهر، لكنه ما زال داخل الملف.",
+      "signedNote": "كان هذا الملف يحمل توقيعًا رقميًا. أي تعديل يجعل التوقيع غير صالح.",
+      "fieldNote": "تعذر ملء هذه الحقول: {names}.",
+      "closeConfirm": "هل تريد إغلاق هذا الملف؟ لم يتم حفظ تعديلاتك.",
+      "badPicture": "تعذر فتح هذه الصورة. جرّب ملف JPG أو PNG أو WebP أو HEIC."
     },
     "sign": {
       "newSignature": "توقيع جديد",
@@ -1622,19 +2556,81 @@ export const DICTIONARY: Record<Language, Translations> = {
       "uploadTab": "رفع صورة",
       "clearBtn": "مسح",
       "signBtn": "توقيع وتحميل PDF",
-      "signing": "جاري تطبيق التوقيعات..."
+      "signing": "جاري تطبيق التوقيعات...",
+      "undoStroke": "تراجع عن الخط",
+      "namePlaceholder": "اسمك",
+      "choosePicture": "اختر صورة لتوقيعك",
+      "removePaper": "إزالة الورق خلف الحبر",
+      "cancel": "إلغاء",
+      "useSignature": "استخدام التوقيع",
+      "emptySignature": "لا يوجد ما يمكن استخدامه بعد. ارسم أكثر قليلاً.",
+      "badPicture": "تعذر فتح هذه الصورة. جرّب ملف JPG أو PNG أو WebP أو HEIC.",
+      "insertSaved": "إدراج المحفوظ",
+      "forgetSaved": "حذف التوقيع المحفوظ",
+      "date": "التاريخ",
+      "check": "علامة صح",
+      "watermark": "علامة مائية على كل صفحة (اختياري)",
+      "watermarkPlaceholder": "مثال: مسودة أو سري",
+      "record": "إضافة صفحة سجل التوقيع",
+      "recordHint": "صفحة أخيرة فيها اسم الملف والتاريخ وبصمة SHA-256 للملف الأصلي. ليست توقيعًا بشهادة رقمية.",
+      "hintEmpty": "أضف توقيعًا أو تاريخًا أو علامة صح إلى هذه الصفحة.",
+      "hintMove": "اسحب للتحريك. اسحب الزاوية لتغيير الحجم.",
+      "fingerprint": "بصمة SHA-256 للملف الموقّع. تتغير إذا عدّل أحد الملف، لذا احتفظ بها مع نسختك."
     },
     "convert": {
       "convertBtn": "تحويل إلى {format}",
       "converting": "جاري تحويل الملف...",
-      "downloadBtn": "تحميل الملف المحول"
+      "downloadBtn": "تحميل الملف المحول",
+      "chooseFormat": "حدد صيغة التحويل المطلوبة",
+      "toPdfDesc": "يحافظ على الصفحات والأنماط والصور والجداول والرسوم البيانية",
+      "wordDesc": "نص وعناوين وجداول وأعمدة وصور قابلة للتعديل",
+      "excelDesc": "جداول في خلايا بأرقام وتواريخ حقيقية، دون الصور",
+      "slidesDesc": "شريحة لكل صفحة بمربعات نص قابلة للتعديل وصور",
+      "textDesc": "نص كل صفحة بترتيب القراءة",
+      "flatLabel": "PDF مسطح",
+      "flatDesc": "تصبح الحقول المملوءة جزءا من الصفحة (ليس PDF/A معتمدا)",
+      "opening": "جار فتح الملف...",
+      "readingPage": "قراءة الصفحة {page} من {total}...",
+      "loadingOcr": "تحميل محرك OCR وبيانات اللغة... {percent}%",
+      "ocrPage": "الصفحة {page} من {total}: قراءة النص من الصورة (OCR)...",
+      "writing": "جار إنشاء الملف...",
+      "done": "تم. الملف \"{name}\" في التنزيلات.",
+      "ocrNote": "الصفحات المقروءة عبر OCR ({languages}): {pages}. راجع هذا النص.",
+      "unreadPicture": "صفحات غير واضحة بقيت صورا: {pages}.",
+      "unreadText": "صفحات غير واضحة: {pages}. قارنها بملف PDF.",
+      "skippedImages": "صور لم تُضف لأن المتصفحات لا تفتح صيغتها (WMF أو EMF أو TIFF): {count}.",
+      "hiddenSlides": "شرائح مخفية لم تُضف: {count}.",
+      "noFields": "لا يحتوي هذا الملف على حقول نموذج، لذلك لم يتغير شكله.",
+      "oldFormat": "لا يمكن فتح الملفات بالصيغة القديمة .{old} هنا. افتح الملف في Microsoft Office أو LibreOffice واحفظه بصيغة .{new} ثم حوّله.",
+      "otherFormat": "لا يمكن فتح ملفات .{ext} هنا. احفظ الملف بصيغة .{new} في البرنامج الأصلي ثم حوّله.",
+      "scanLanguage": "لغة الصفحات الممسوحة",
+      "detectLanguage": "كشف تلقائي",
+      "scanHint": "تُستخدم لقراءة النص في الصفحات الممسوحة والصور.",
+      "cancel": "إلغاء"
     },
     "imagesToPdf": {
       "convertBtn": "تحويل الصور إلى PDF",
       "converting": "جاري إنشاء ملف PDF...",
       "pageSize": "حجم الصفحة",
       "fitImage": "مطابقة لحجم الصورة",
-      "standardA4": "مقاس A4 القياسي"
+      "standardA4": "مقاس A4 القياسي",
+      "orientation": "الاتجاه",
+      "auto": "تلقائي",
+      "portrait": "عمودي",
+      "landscape": "أفقي",
+      "margins": "الهوامش",
+      "none": "بدون",
+      "small": "صغيرة",
+      "large": "كبيرة",
+      "preview": "معاينة",
+      "pageOf": "الصفحة {n} من {total}",
+      "order": "اسحب الصور لترتيبها أو استخدم الأسهم.",
+      "opening": "جارٍ فتح {n} من {total}…",
+      "unreadable": "تعذّر فتح {files}. الملف تالف أو ليس صورة يستطيع متصفحك قراءتها.",
+      "shrinking": "جارٍ تصغير الصورة {n} من {total} للبقاء تحت {size} كيلوبايت…",
+      "saved": "تم حفظ {name}. الصفحات: {count}. الحجم: {size}.",
+      "under": "الحجم أقل من {size} كيلوبايت.",
+      "missed": "تعذّر جعل الملف أصغر من {limit} كيلوبايت. أصغر نسخة حجمها {size}. جرّب عددًا أقل من الصور."
     },
     "pdfToImages": {
       "convertBtn": "تحويل إلى صور",

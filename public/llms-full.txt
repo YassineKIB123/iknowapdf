@@ -12,7 +12,7 @@ iKnowAPDF is a free, independent web app for working with PDFs and images, built
 2. The tool processes it with client-side JavaScript libraries:
    - `pdf-lib` — reading and writing PDF structure (pages, metadata, forms, merging, splitting).
    - `pdfjs-dist` (PDF.js) — rendering pages to a canvas and extracting text.
-   - `mammoth`, `docx`, `xlsx`, `pptxgenjs`, `jszip` — Office format conversion.
+   - `jszip`, `xlsx` plus the site's own readers and writers — Office format conversion.
    - Browser APIs: Canvas (rendering, image encoding), Web Crypto (SHA-256 hashes), getUserMedia (scanner camera).
 3. The result is downloaded to the user's device. The document is not sent to iKnowAPDF's servers.
 4. Closing or refreshing the tab releases the file from memory. iKnowAPDF does not store copies.
@@ -37,59 +37,59 @@ Note: the website itself loads from a server, and it uses PostHog analytics (no 
 All tools: https://iknowapdf.lol/pdf-tools
 
 ### Compress PDF — https://iknowapdf.lol/tools/compress-pdf
-- **Lossless / High Quality:** clears document-level metadata and re-saves with compressed object streams. Text, vectors and images are unchanged; text stays selectable.
-- **Recommended:** re-renders every page as a JPEG image at about 100 DPI (1.4x scale, quality 0.74). Text is no longer selectable.
-- **Extreme:** re-renders pages at about 72 DPI (quality 0.5) for the smallest output.
-- The tool returns the smallest of the original, lossless and rasterized versions, so output is never larger than the input.
-- **Size targets:** pages such as https://iknowapdf.lol/compress-pdf-under-100kb, https://iknowapdf.lol/compress-pdf-under-200kb, https://iknowapdf.lol/compress-pdf-under-500kb, https://iknowapdf.lol/compress-pdf-under-1mb and https://iknowapdf.lol/compress-pdf-under-2mb size each page to the budget and run a second, tighter pass if needed. Very long documents may still exceed small targets.
+- **Lossless / High Quality:** drops metadata, thumbnails and duplicate fonts or pictures, and re-saves with compressed object streams. Text, vectors and pictures are unchanged.
+- **Recommended:** the same, and scales pictures above about 150 DPI down to 150 DPI (JPEG quality 0.72). Text, links and form fields are kept.
+- **Extreme:** the same with about 100 DPI and JPEG quality 0.5, for the smallest output.
+- The tool returns the smaller of the original and the result, so output is never larger than the input.
+- **Size targets:** pages such as https://iknowapdf.lol/compress-pdf-under-100kb, https://iknowapdf.lol/compress-pdf-under-200kb, https://iknowapdf.lol/compress-pdf-under-500kb, https://iknowapdf.lol/compress-pdf-under-1mb and https://iknowapdf.lol/compress-pdf-under-2mb lower the picture quality step by step (200 to 50 DPI) and keep the best result that fits. Pages are turned into pictures only as a last resort, and the tool says so. Very long documents may still exceed small targets.
 - Related: https://iknowapdf.lol/compress-pdf-lossless-quality, https://iknowapdf.lol/compress-pdf-for-email
 
 ### Merge PDF — https://iknowapdf.lol/tools/merge-pdf
-- Combines two or more PDFs in a user-chosen file order by copying pages. Bookmarks are not carried over; form fields may not stay interactive (flatten forms first). Encrypted PDFs cannot be merged.
+- Combines two or more PDFs in a user-chosen file order. Bookmarks (grouped by file name), internal links and fillable form fields are kept.
 
 ### Split PDF — https://iknowapdf.lol/tools/split-pdf
-- Extracts page ranges or splits a document into separate files. Pages are copied without re-encoding.
+- Extracts page ranges or splits a document into separate files. Pages are copied without re-encoding; bookmarks, links and form fields on those pages are kept.
 
 ### Rotate PDF — https://iknowapdf.lol/tools/rotate-pdf
 - Rotates pages by 90°, 180° or 270°.
 
 ### Organize PDF — https://iknowapdf.lol/tools/organize-pdf
 - Reorder pages by dragging thumbnails (or arrow buttons on phones), delete pages, and extract selected pages into a new PDF.
-- Pages are copied as they are (text stays selectable). Bookmarks are not kept, and fillable form fields may stop working.
+- Pages are copied as they are (text stays selectable). Bookmarks, links and form fields on the remaining pages are kept.
 
 ### Sign PDF — https://iknowapdf.lol/tools/sign-pdf
-- Drawn, typed or uploaded signatures, date stamps, optional diagonal watermark.
+- Drawn, typed or uploaded signatures, initials, dates and stamps, placed anywhere on any page. The rest of the page stays selectable text.
 - A saved signature is stored in the browser's localStorage on that device.
-- Optional summary page listing the file name, page count, number of signatures, UTC time, and SHA-256 hashes of the original and signed content (computed with Web Crypto).
+- Optional signing record page listing the file name, page count, UTC time, signatures placed, and the SHA-256 hash of the original file (computed with Web Crypto). The hash of the signed file is shown on screen after saving.
 - This is a simple electronic signature with an integrity record, **not** a certificate-based (PKI / PAdES) digital signature. Legal validity depends on jurisdiction and document type.
 
 ### Edit PDF — https://iknowapdf.lol/tools/edit-pdf
 - Edit existing text lines in place, add text boxes, shapes, highlights, images and whiteout.
-- On export, edited pages are flattened into high-resolution JPEG images (text on those pages is no longer selectable); untouched pages are copied as-is.
+- Deleted or whited-out text is taken out of the page content, and covered parts of pictures are erased. Everything else on the page stays selectable; untouched pages are not changed.
 
 ### Scan to PDF — https://iknowapdf.lol/tools/scan
-- Capture pages with a webcam or phone camera, or upload photos; crop with perspective correction; filters: Original, Magic Color, B&W Clean, Grayscale; save multi-page PDFs.
+- Capture pages with a webcam or phone camera, or upload photos; edges are found automatically, with crop and perspective correction; filters: Original, Magic Color, Clean B&W, Grayscale; save multi-page PDFs.
 - Output is image-based (no text layer). To get the text out of a scan, use Image to Text (OCR): https://iknowapdf.lol/tools/image-to-text
 
 ### Convert — https://iknowapdf.lol/tools/convert
-- PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and text; Word, Excel, PowerPoint and text to PDF.
+- PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and text; Word, Excel, PowerPoint, images, Markdown, CSV and text to PDF.
 - Dedicated pages: https://iknowapdf.lol/pdf-to-word, https://iknowapdf.lol/word-to-pdf, https://iknowapdf.lol/pdf-to-excel, https://iknowapdf.lol/excel-to-pdf, https://iknowapdf.lol/pdf-to-powerpoint, https://iknowapdf.lol/powerpoint-to-pdf, https://iknowapdf.lol/pdf-to-text, https://iknowapdf.lol/text-to-pdf
-- Conversions from PDF reconstruct content from the PDF's text layer; complex layouts may not convert exactly. The converter's "archival" option flattens forms and re-saves the file; it is not a validated PDF/A converter.
+- Conversions from PDF rebuild paragraphs, tables, columns and pictures as editable content. Scanned pages are read with OCR in the browser. Complex layouts may not convert exactly. The "Flattened PDF" option makes form fields part of the page; it is not a PDF/A converter.
 
 ### Images to PDF — https://iknowapdf.lol/tools/images-to-pdf
-- Combines JPG, PNG or WebP images into one PDF. Pages: https://iknowapdf.lol/jpg-to-pdf, https://iknowapdf.lol/png-to-pdf, https://iknowapdf.lol/jpg-to-pdf-under-100kb, https://iknowapdf.lol/jpg-to-pdf-under-200kb
+- Combines JPG, PNG, WebP, HEIC, AVIF, GIF, BMP and SVG pictures into one PDF, on A4 pages or pages the size of the picture. JPG files go in without re-encoding. Pages: https://iknowapdf.lol/jpg-to-pdf, https://iknowapdf.lol/png-to-pdf, https://iknowapdf.lol/jpg-to-pdf-under-100kb, https://iknowapdf.lol/jpg-to-pdf-under-200kb
 
 ### PDF to Images — https://iknowapdf.lol/tools/pdf-to-images
 - Exports PDF pages as PNG or JPG images. Pages: https://iknowapdf.lol/pdf-to-jpg, https://iknowapdf.lol/pdf-to-png
 
 ### Watermark PDF — https://iknowapdf.lol/tools/watermark-pdf
-- Adds custom text (e.g. CONFIDENTIAL, DRAFT) across pages with adjustable opacity.
+- Adds custom text (e.g. CONFIDENTIAL, DRAFT) across pages with adjustable color and opacity, and page numbers.
 
 ### Sanitize PDF — https://iknowapdf.lol/tools/sanitize-pdf
 - Clears document-level metadata (title, author, subject, keywords, creator, producer) and removes the catalog XMP metadata stream and /PieceInfo.
-- Rebuilds the file by copying current pages into a new PDF, which drops old incremental-save revisions (bookmarks are not carried over).
+- Rewrites the file with only the current content, which drops old incremental-save revisions. Bookmarks and links are kept.
 - Optionally flattens interactive form fields.
-- Does not rewrite EXIF data inside embedded images and does not decrypt password-protected or permission-restricted PDFs.
+- Does not rewrite EXIF data inside embedded images. A PDF that needs a password has to be opened with Unlock PDF first.
 
 ### Compress Image — https://iknowapdf.lol/tools/compress-image
 - Reduces JPG/PNG/WebP image file size in the browser. Size-target pages: https://iknowapdf.lol/compress-image-to-50kb, https://iknowapdf.lol/compress-image-to-100kb, https://iknowapdf.lol/compress-image-to-200kb
@@ -145,7 +145,7 @@ Upload-based services process files on their servers. iKnowAPDF processes them i
 Files are not uploaded, which removes server-side storage and interception risk for the document itself. Whether a tool is acceptable for regulated data (for example under HIPAA or GDPR) is a decision for the user's organization; iKnowAPDF does not sign BAAs or make compliance certifications.
 
 ### Does compression keep text searchable?
-Only the Lossless / High Quality preset. Recommended and Extreme convert pages to images.
+Yes, with all three presets. Only when a PDF can't reach a chosen size target any other way are its pages turned into pictures, and the tool says so when that happens.
 
 ### Can iKnowAPDF be used offline?
 Partly: pages and scripts already loaded are cached by a service worker, so some tools may keep working without a connection.

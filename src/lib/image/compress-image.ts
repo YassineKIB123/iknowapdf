@@ -40,6 +40,8 @@ export interface CompressImageResult {
   bytes: number;
   /** True when bytes <= targetKb (and >= minKb if one was given). */
   reachedTarget: boolean;
+  /** The file was already right, so it is given back as it was. */
+  unchanged?: boolean;
   /** Actual output MIME type (may differ from the requested one if WebP is unsupported). */
   format: ImageOutputFormat;
   originalWidth: number;
@@ -463,6 +465,16 @@ async function raiseToMinimum(
 /* Public API                                                                                  */
 /* ------------------------------------------------------------------------------------------ */
 
+/** True when the bytes really are in this format, and a JPEG doesn't need turning. */
+async function isAlready(file: File | Blob, format: ImageOutputFormat): Promise<boolean> {
+  const bytes = await file.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength));
+  if (format === "image/webp") return String.fromCharCode(...head.slice(8, 12)) === "WEBP";
+  if (head[0] !== 0xff || head[1] !== 0xd8) return false;
+  const { readJpegOrientation } = await import("@/lib/pdf/pdf-utils");
+  return readJpegOrientation(bytes) === 1;
+}
+
 function kbLabel(bytes: number) {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
@@ -507,9 +519,15 @@ export async function compressImageToTarget(
   const originalHeight = decoded.height;
 
   try {
-    decoded = await shrinkSourceIfHuge(decoded);
-
     const plan = planDimensions(originalWidth, originalHeight, opts, warnings);
+
+    // Saving a file again when it already fits only costs quality, and can even make it bigger.
+    const fits = file.size <= maxBytes && file.size >= minBytes;
+    if (fits && plan.width === originalWidth && plan.height === originalHeight && (await isAlready(file, format))) {
+      return { blob: file, width: originalWidth, height: originalHeight, quality: 1, bytes: file.size, reachedTarget: true, unchanged: true, format, originalWidth, originalHeight, warnings };
+    }
+
+    decoded = await shrinkSourceIfHuge(decoded);
     const exactBox = Boolean(opts.width && opts.height);
 
     let scale = 1;

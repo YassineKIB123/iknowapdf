@@ -145,13 +145,3 @@ export async function convertHeic(file: File, opts: HeicConvertOptions): Promise
     bmp.close();
   }
 }
-
-/**
- * Replaces HEIC/HEIF entries with JPG versions (other files pass through untouched).
- * Used by tools that accept ordinary images, so iPhone photos work everywhere.
- */
-export async function normalizeHeicFiles(files: File[]): Promise<File[]> {
-  const out: File[] = [];
-  for (const f of files) out.push(isHeicFile(f) ? await convertHeic(f, { type: "image/jpeg", quality: 0.92 }) : f);
-  return out;
-}

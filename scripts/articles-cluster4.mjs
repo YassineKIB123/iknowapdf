@@ -9,7 +9,7 @@ export const cluster4Articles = [
     category: "archiving",
     tags: ["PDF/A", "Archiving", "ISO 19005", "Legal Compliance"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sanitize",
@@ -78,8 +78,8 @@ endobj`
       {
         type: "callout",
         variant: "warning",
-        title: "About the 'PDF/A' Option in iKnowAPDF's Converter",
-        text: "The converter's archival option currently flattens form fields and re-saves the file; it does not embed fonts or color profiles or write PDF/A identification metadata, so its output should not be treated as validated PDF/A. Use a dedicated tool for real PDF/A output."
+        title: "The 'Flattened PDF' Option Is Not PDF/A",
+        text: "The 'Flattened PDF' option in iKnowAPDF's converter makes filled form fields part of the page. It does not embed fonts or color profiles or write PDF/A identification metadata, so its output is not PDF/A. Use a dedicated tool for real PDF/A output."
       },
       {
         type: "heading2",
@@ -144,7 +144,7 @@ endobj`
     category: "archiving",
     tags: ["OCR", "Scanned PDF", "Tesseract", "Searchable PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "scan",
@@ -220,7 +220,7 @@ ET`
         type: "step",
         number: 1,
         title: "Capture a Clean, Flat Scan",
-        text: "Use the [document scanner](/tools/scan) to crop and straighten the page and apply the 'B&W Clean' filter. High contrast and straight lines matter more to OCR than raw resolution."
+        text: "Use the [document scanner](/tools/scan) to crop and straighten the page and apply the 'Clean B&W' filter. High contrast and straight lines matter more to OCR than raw resolution."
       },
       {
         type: "step",
@@ -231,8 +231,8 @@ ET`
       {
         type: "step",
         number: 3,
-        title: "Extract or Compress the Result",
-        text: "Once the PDF has a text layer, [PDF to Text](/pdf-to-text) or [PDF to Word](/pdf-to-word) can pull the text out, and [Compress PDF](/tools/compress-pdf) with 'Lossless / High Quality' shrinks it while keeping the text layer."
+        title: "Convert or Compress the Scan",
+        text: "[PDF to Word](/pdf-to-word) reads scanned pages with OCR by itself and gives you an editable document, and [PDF to Text](/pdf-to-text) does the same for plain text. [Compress PDF](/tools/compress-pdf) makes the scan itself smaller and keeps an existing text layer."
       },
       {
         type: "toolCta",
@@ -247,7 +247,7 @@ ET`
           },
           {
             question: "Why can't I select text in my scanned PDF?",
-            answer: "Because the page is just an image. It needs OCR to add a text layer. Our 'Recommended' and 'Extreme' compression presets also turn pages into images, so use 'Lossless / High Quality' if you need to keep an existing text layer."
+            answer: "Because the page is just an image. It needs OCR to add a text layer. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
           },
           {
             question: "Which languages can OCR handle?",
@@ -255,7 +255,7 @@ ET`
           },
           {
             question: "Can I get the recognized text into Word?",
-            answer: "Yes. Once the PDF has a text layer, convert it with [PDF to Word](/pdf-to-word) or extract plain text with [PDF to Text](/pdf-to-text)."
+            answer: "Yes. [PDF to Word](/pdf-to-word) reads scanned pages with OCR and builds the Word file directly. Check names and numbers afterwards, because OCR can misread them."
           }
         ]
       }
@@ -274,7 +274,7 @@ ET`
     category: "archiving",
     tags: ["Merge PDF", "Bookmarks", "AcroForm", "Combine PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "merge",
@@ -326,7 +326,7 @@ endobj`
         type: "callout",
         variant: "info",
         title: "What iKnowAPDF's Merger Keeps",
-        text: "iKnowAPDF's [Merge PDF](/tools/merge-pdf) copies every page — text, images and page content — in the file order you choose. It does not currently rebuild bookmarks, and fillable fields may not stay interactive after merging. The steps below avoid both problems."
+        text: "iKnowAPDF's [Merge PDF](/tools/merge-pdf) copies every page in the file order you choose and keeps bookmarks, internal links and fillable form fields. The bookmarks of each document are grouped under its file name. The steps below help you get a clean result."
       },
       {
         type: "heading2",
@@ -337,7 +337,7 @@ endobj`
         type: "step",
         number: 1,
         title: "Flatten Filled Forms First",
-        text: "If a document contains filled-in form fields, flatten it with the [PDF Sanitizer](/tools/sanitize-pdf) so the entered values become part of the page and survive the merge."
+        text: "If the values in a filled-in form should no longer change, flatten it with the [PDF Sanitizer](/tools/sanitize-pdf) so they become part of the page."
       },
       {
         type: "step",
@@ -348,8 +348,8 @@ endobj`
       {
         type: "step",
         number: 3,
-        title: "Add Bookmarks Afterwards if You Need Them",
-        text: "If navigation matters (for court bundles or long reports), add bookmarks to the merged file in a desktop editor, or include a table-of-contents page."
+        title: "Check the Bookmarks",
+        text: "If navigation matters (for court bundles or long reports), give each file a clear name before you merge: that name becomes its entry in the bookmark panel. Open the merged file and click through the entries once."
       },
       {
         type: "toolCta",
@@ -368,7 +368,7 @@ endobj`
           },
           {
             question: "Can I reorder pages from different documents?",
-            answer: "The merger orders whole files. To interleave individual pages, split the files into the pieces you need with [Split PDF](/tools/split-pdf) first, then merge the pieces in order."
+            answer: "Yes. Merge the files first, then drag the pages into the order you want in [Organize PDF](/tools/organize-pdf)."
           },
           {
             question: "Is there a limit on how many PDFs I can merge?",
@@ -391,7 +391,7 @@ endobj`
     category: "archiving",
     tags: ["Flatten PDF", "AcroForm", "Read Only", "Form Fields", "Sanitize PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sanitize",

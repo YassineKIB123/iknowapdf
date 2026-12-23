@@ -153,7 +153,7 @@ export function CompressedImageCard({
             <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
               <dt className="text-slate-500 dark:text-slate-400">Quality</dt>
               <dd className="font-mono font-bold text-slate-900 dark:text-white">
-                {Math.round(result.quality * 100)}%
+                {result.unchanged ? "Original" : `${Math.round(result.quality * 100)}%`}
               </dd>
             </div>
             <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
@@ -167,7 +167,7 @@ export function CompressedImageCard({
           {result.reachedTarget ? (
             <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Target reached: under {targetKb} KB
+              {result.unchanged ? `Already under ${targetKb} KB, so it was kept as it is` : `Target reached: under ${targetKb} KB`}
             </p>
           ) : (
             <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">

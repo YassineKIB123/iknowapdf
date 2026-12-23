@@ -12,19 +12,19 @@ Most free PDF sites upload your document to their server to process it. That is 
 
 | Tool | Path | What it does |
 | --- | --- | --- |
-| Compress PDF | `/tools/compress-pdf` | Object-stream packing plus optional image downsampling, with size targets |
-| Merge PDF | `/tools/merge-pdf` | Combine PDFs in any order |
+| Compress PDF | `/tools/compress-pdf` | Lossless packing plus image downsampling, with size targets. Text stays selectable |
+| Merge PDF | `/tools/merge-pdf` | Combine PDFs in any order, bookmarks and form fields included |
 | Split PDF | `/tools/split-pdf` | Pick pages visually or by range (`1-3, 5`), odd/even presets |
 | Rotate PDF | `/tools/rotate-pdf` | Rotate single pages or all pages |
 | Organize PDF | `/tools/organize-pdf` | Reorder pages by dragging, delete pages, extract selected pages |
-| Edit PDF | `/tools/edit-pdf` | Add text, images, shapes, highlights and whiteout |
+| Edit PDF | `/tools/edit-pdf` | Change existing text, add text, images, shapes, highlights and whiteout |
 | Sign PDF | `/tools/sign-pdf` | Drawn, typed or image signatures, date stamps |
 | Watermark PDF | `/tools/watermark-pdf` | Text watermarks and page numbers |
 | Unlock PDF | `/tools/unlock-pdf` | Remove owner restrictions with qpdf (WebAssembly) |
 | Sanitize PDF | `/tools/sanitize-pdf` | Inspect and strip hidden metadata |
 | Scan to PDF | `/tools/scan` | Camera capture, edge detection, perspective correction |
-| Convert | `/tools/convert` | Word, Excel, PowerPoint, text and images to and from PDF |
-| Images to PDF | `/tools/images-to-pdf` | JPG, PNG, WebP to PDF |
+| Convert | `/tools/convert` | Word, Excel, PowerPoint, text and images to and from PDF, with OCR for scanned pages |
+| Images to PDF | `/tools/images-to-pdf` | JPG, PNG, WebP, HEIC and other pictures to PDF |
 | PDF to images | `/tools/pdf-to-images` | Render pages to PNG or JPG, single files or ZIP |
 | Image to text (OCR) | `/tools/image-to-text` | Tesseract OCR in the browser |
 | HEIC to JPG / PDF | `/tools/heic-to-jpg`, `/tools/heic-to-pdf` | Convert iPhone photos |
@@ -35,7 +35,7 @@ Most free PDF sites upload your document to their server to process it. That is 
 - Next.js 16 static export (`out/`), no backend for file processing.
 - PDF work: [pdf-lib](https://github.com/Hopding/pdf-lib) for editing, [PDF.js](https://github.com/mozilla/pdf.js) for rendering, [qpdf](https://github.com/qpdf/qpdf) compiled to WebAssembly for unlocking.
 - OCR: [Tesseract](https://github.com/tesseract-ocr/tesseract) WebAssembly build, self-hosted in `public/tesseract`.
-- Office formats: `mammoth`, `docx`, `xlsx`, `pptxgenjs`, `jszip`.
+- Office formats: own readers and writers in `src/lib/pdf/office` and `src/lib/pdf/layout`, on top of `jszip` and `xlsx`.
 - Hosting: Cloudflare Workers static assets (`wrangler.jsonc`). The only Worker route is `/rx/*`, an analytics proxy.
 
 ### Check it yourself

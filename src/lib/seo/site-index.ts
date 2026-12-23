@@ -292,6 +292,15 @@ export function getLanguageHref(pathname: string, target: AnyLocale): string {
   return `/${target}`;
 }
 
+/** Tool pages whose translated twin is one of the format pages. */
+const TWIN_SLUGS: Record<string, string> = { "/tools/images-to-pdf": "jpg-to-pdf", "/tools/pdf-to-images": "pdf-to-jpg" };
+
+/** The tool in the visitor's language when that page exists, otherwise the English page. */
+export function toolHref(path: string, locale: AnyLocale): string {
+  const slug = TWIN_SLUGS[path] ?? TOOL_PATH_TO_SLUG[path];
+  return locale !== "en" && slug && isLocaleIndexedSlug(slug) ? `/${locale}/${slug}` : path;
+}
+
 export function getPathLocale(pathname: string): AnyLocale {
   return parsePath(pathname).locale;
 }

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 import { convertHeic, isHeicFile, type HeicOutputType } from "@/lib/image/heic";
-import { downloadBlob, imagesToPDF } from "@/lib/pdf/pdf-utils";
+import { downloadBlob } from "@/lib/pdf/pdf-utils";
 import { AlertCircle, CheckCircle2, Download, FileArchive, Loader2, Trash2 } from "lucide-react";
 
 export type HeicTarget = "jpg" | "png" | "pdf";
@@ -118,7 +118,8 @@ export function HeicConverter({ initialTarget = "jpg" }: { initialTarget?: HeicT
       if (results.length === 0) {
         setError("None of the photos could be converted.");
       } else if (target === "pdf") {
-        const pdf = await imagesToPDF(results, { orientation: "portrait", margin: pdfPage === "A4" ? 20 : 0, pageSize: pdfPage });
+        const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
+        const pdf = await imagesToPDF(results, { orientation: "auto", margin: pdfPage === "A4" ? 20 : 0, pageSize: pdfPage });
         const name = results.length === 1 ? results[0].name.replace(/\.jpg$/i, ".pdf") : `heic_photos_${results.length}.pdf`;
         downloadBlob(pdf, name);
         setSuccess(`Saved "${name}" with ${results.length} page(s).${failed ? ` ${failed} photo(s) failed.` : ""}`);

@@ -1,0 +1,15 @@
+Fonts used by the document converter (Word, Excel, PowerPoint, Markdown and text to PDF).
+They are subset copies of open fonts. Where the license reserves the original name, the copy is renamed.
+
+IKSans, IKSerif, IKMono      Liberation Sans, Serif and Mono 2.x. Digitized data copyright (c) 2010 Google Corporation,
+                             copyright (c) 2012 Red Hat, Inc. SIL Open Font License 1.1.
+IKHumanist                   Carlito. Copyright (c) 2010-2013 tyPoland Lukasz Dziedzic. SIL Open Font License 1.1.
+IKBook                       Caladea. Copyright (c) 2012 Huerta Tipografica. Apache License 2.0.
+NotoSansArabic,              Copyright 2022 The Noto Project Authors. SIL Open Font License 1.1.
+NotoNaskhArabic,
+NotoSansDevanagari
+IKSymbols                    Symbol ranges of DejaVu Sans. Copyright (c) 2003 Bitstream, Inc. and (c) 2006 Tavmjong Bah.
+                             Bitstream Vera and Arev licenses: https://dejavu-fonts.github.io/License.html
+
+SIL Open Font License 1.1: https://openfontlicense.org
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

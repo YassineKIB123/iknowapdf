@@ -4,11 +4,11 @@ export const cluster2Articles = [
     slug: "pdf-compression-lossless-lossy-guide",
     title: "The Complete Guide to PDF Compression: Lossless vs. Lossy Browser Optimization",
     seoTitle: "PDF Compression Explained: Lossless vs Lossy",
-    description: "What makes PDFs large, how lossless object-stream packing differs from page rasterization, and which iKnowAPDF compression preset fits which document.",
+    description: "What makes PDFs large, how lossless packing differs from making pictures smaller, and which iKnowAPDF compression preset fits which document.",
     category: "compression",
     tags: ["Compress PDF", "Lossless", "Lossy", "Optimization"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "compress",
@@ -46,11 +46,11 @@ export const cluster2Articles = [
       {
         type: "heading2",
         id: "lossless-vs-lossy-mechanics",
-        text: "Lossless Object-Stream Packing vs. Page Rasterization"
+        text: "Lossless Packing vs. Smaller Pictures"
       },
       {
         type: "paragraph",
-        text: "The iKnowAPDF compressor (`compressPDFDocument` in our source) offers three presets. It is worth knowing exactly what each one does, because two of them change how your pages are stored:"
+        text: "The iKnowAPDF compressor (`compressPDFDocument` in our source) offers three presets. It is worth knowing exactly what each one does:"
       },
       {
         type: "heading3",
@@ -62,34 +62,40 @@ export const cluster2Articles = [
         title: "iKnowAPDF Compression Presets",
         language: "text",
         code: `1. Lossless / High Quality ("low"):
-   - Clears document-level metadata (title, author, producer...)
-   - Re-saves with compressed object streams (useObjectStreams: true)
-   - Keeps original text, vectors and image bytes untouched
-   - Returns the original file if this doesn't make it smaller
+   - Drops metadata, thumbnails and private editing data
+   - Keeps one copy of duplicate fonts and pictures
+   - Packs the file structure into compressed object streams
+   - Text, vectors and pictures stay as they are
 
 2. Recommended ("recommended"):
-   - Renders every page to an image at 1.4x scale (about 100 DPI)
-   - Encodes each page as a JPEG at quality 0.74
-   - Text becomes part of the image (no longer selectable)
+   - Everything above
+   - Pictures above about 150 DPI are scaled down to 150 DPI
+     and saved as JPEG at quality 0.72
+   - Text, links and form fields are kept
 
-3. Extreme & size targets ("extreme" / targetKb):
-   - Renders pages at 1.0x scale (about 72 DPI), JPEG quality 0.5
-   - With a KB target: picks scale/quality from the per-page budget,
-     and runs a second, tighter pass if the first result is too big`
+3. Extreme ("extreme"):
+   - The same with 100 DPI and JPEG quality 0.5
+
+With a KB target:
+   - Tries picture settings from 200 DPI down to 50 DPI
+     and keeps the best-looking result that fits
+   - Only if none fits, pages become pictures
+     (the tool tells you when that happens)`
       },
       {
         type: "callout",
         variant: "info",
         title: "The Compressor Never Returns a Bigger File",
-        text: "For Recommended and Extreme, the tool compares the original, the losslessly re-saved version, and the rasterized version, and gives you the smallest of the three. If your PDF is already well optimized, you may get the original back."
+        text: "The tool compares every result with the original and gives you the smaller one. If your PDF is already well optimized, you may get the original back."
       },
       {
         type: "comparisonTable",
         headers: ["Preset", "What Changes", "Best For", "Text Selectable Afterwards?"],
         rows: [
           ["Lossless / High Quality", "Metadata cleared, structure re-packed", "Text PDFs exported from Word, Google Docs, LaTeX", "Yes"],
-          ["Recommended", "Pages re-rendered as ~100 DPI JPEGs", "Scans and photo-heavy documents", "No"],
-          ["Extreme / KB targets", "Pages re-rendered at ~72 DPI or lower", "Strict upload limits (e.g. 100KB–500KB portals)", "No"]
+          ["Recommended", "Pictures scaled to about 150 DPI", "Most files, scans and photo-heavy documents", "Yes"],
+          ["Extreme", "Pictures scaled to about 100 DPI", "The smallest file when pictures matter less", "Yes"],
+          ["KB targets", "Pictures scaled step by step, pages turned into pictures only as a last resort", "Strict upload limits (e.g. 100KB–500KB portals)", "Usually. The tool says so when it isn't"]
         ]
       },
       {
@@ -111,7 +117,7 @@ export const cluster2Articles = [
         type: "step",
         number: 2,
         title: "Choose a Preset",
-        text: "Pick 'Lossless / High Quality' for text documents you want to keep searchable, 'Recommended' for scans, or 'Extreme' for strict upload limits."
+        text: "Pick 'Recommended' for most files, 'Lossless / High Quality' when pictures must keep every pixel, or 'Extreme' for the smallest file."
       },
       {
         type: "step",
@@ -132,11 +138,11 @@ export const cluster2Articles = [
           },
           {
             question: "When should I choose Lossless over Recommended?",
-            answer: "If your PDF was exported from Word, Google Docs, or LaTeX and is mostly text, choose 'Lossless / High Quality'. It keeps text selectable and sharp. Recommended turns each page into an image, which suits scans better than text documents."
+            answer: "When the pictures must stay exactly as they are, for example photos for print. Recommended also keeps text, links and form fields, but it makes large pictures smaller."
           },
           {
             question: "Can I target a specific limit like 100KB or 200KB?",
-            answer: "Yes. Use the size-targeted pages such as [compress PDF under 100KB](/compress-pdf-under-100kb) or [under 200KB](/compress-pdf-under-200kb). They size each page to the budget and run a second, tighter pass if needed. Very long documents may still not fit a small target — splitting them helps."
+            answer: "Yes. Use the size-targeted pages such as [compress PDF under 100KB](/compress-pdf-under-100kb) or [under 200KB](/compress-pdf-under-200kb). They lower the picture quality step by step and stop at the best result that fits. Very long documents may still not fit a small target — splitting them helps."
           },
           {
             question: "Are my PDFs uploaded to a server during compression?",
@@ -159,7 +165,7 @@ export const cluster2Articles = [
     category: "compression",
     tags: ["200KB Limit", "Government Portal", "Compress PDF", "Passports"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "compress",
@@ -196,27 +202,24 @@ export const cluster2Articles = [
       },
       {
         type: "paragraph",
-        text: "When you use [compress PDF under 200KB](/compress-pdf-under-200kb) or [compress PDF under 100KB](/compress-pdf-under-100kb), the compressor divides the target budget by the number of pages, picks a rendering scale and JPEG quality for that per-page budget, and, if the first pass is still too big, runs one tighter pass:"
+        text: "When you use [compress PDF under 200KB](/compress-pdf-under-200kb) or [compress PDF under 100KB](/compress-pdf-under-100kb), the compressor first packs the file without touching its pictures. If that isn't enough, it tries picture settings from 200 DPI down to 50 DPI and keeps the best-looking result that fits. Only when none fits does it turn the pages into pictures, and it tells you so:"
       },
       {
         type: "code",
-        title: "Size-Target Logic (simplified from src/lib/pdf/pdf-utils.ts)",
+        title: "Size-Target Logic (simplified from src/lib/pdf/compress-pdf.ts)",
         language: "ts",
-        code: `const targetBytesPerPage = (targetKb * 1024) / Math.max(1, numPages);
-// Pass 1: choose scale & JPEG quality from the per-page budget
-let rasterCompressedBytes = await renderCompressedPass(scale, quality);
+        code: `let best = await pack(doc);               // no loss at all
+if (best.length <= limit) return best;
 
-// Pass 2: if still over the target, tighten based on the overshoot
-if (targetKb && rasterCompressedBytes.length > targetKb * 1024) {
-  const ratio = (targetKb * 1024) / rasterCompressedBytes.length;
-  const tighterScale = Math.max(0.55, scale * Math.sqrt(ratio) * 0.92);
-  const tighterQuality = Math.max(0.28, quality * ratio * 0.9);
-  rasterCompressedBytes = await renderCompressedPass(tighterScale, tighterQuality);
-}`
+for (const settings of TARGET_LADDER) {   // 200 DPI ... 50 DPI
+  best = await shrinkPictures(doc, settings);
+  if (best.length <= limit) return best;  // the first that fits looks best
+}
+return flattenToTarget(doc, limit);       // last resort: pages become pictures`
       },
       {
         type: "paragraph",
-        text: "The scale and quality have lower bounds so pages don't become unreadable, which means a long document may still end up above the target. When that happens, split it into parts."
+        text: "The settings have a lower limit so pages don't become unreadable, which means a long document may still end up above the target. When that happens, split it into parts."
       },
       {
         type: "heading2",
@@ -258,7 +261,7 @@ if (targetKb && rasterCompressedBytes.length > targetKb * 1024) {
           },
           {
             question: "Why is my phone photo of a document so large?",
-            answer: "Phone cameras capture 12MP or more in full color. Scanning the page with the [document scanner](/tools/scan) and its 'B&W Clean' filter usually produces a cleaner image that compresses much smaller. If you start from a JPG, [JPG to PDF under 200KB](/jpg-to-pdf-under-200kb) handles conversion and size in one step."
+            answer: "Phone cameras capture 12MP or more in full color. Scanning the page with the [document scanner](/tools/scan) and its 'Clean B&W' filter usually produces a cleaner image that compresses much smaller. If you start from a JPG, [JPG to PDF under 200KB](/jpg-to-pdf-under-200kb) handles conversion and size in one step."
           },
           {
             question: "Is there a daily limit on how many files I can compress?",
@@ -281,7 +284,7 @@ if (targetKb && rasterCompressedBytes.length > targetKb * 1024) {
     category: "compression",
     tags: ["Fast Web View", "Object Streams", "Web Optimization", "Streaming", "PDF Spec"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "compress",
@@ -342,7 +345,7 @@ location ~* \\.pdf$ {
         type: "step",
         number: 1,
         title: "Reduce the Download Size",
-        text: "Run the file through [Compress PDF](/tools/compress-pdf). 'Lossless / High Quality' re-packs object streams and keeps text selectable; 'Recommended' shrinks scan-heavy files much more by converting pages to images."
+        text: "Run the file through [Compress PDF](/tools/compress-pdf). 'Lossless / High Quality' re-packs the file without touching pictures; 'Recommended' shrinks scan-heavy files much more by making their pictures smaller. Text stays selectable with both."
       },
       {
         type: "step",
@@ -373,7 +376,7 @@ location ~* \\.pdf$ {
           },
           {
             question: "Will compressing change how my PDF prints?",
-            answer: "'Lossless / High Quality' keeps text and vectors unchanged, so print quality is unaffected. 'Recommended' and 'Extreme' turn pages into lower-resolution images, which is fine on screen but can look soft when printed."
+            answer: "'Lossless / High Quality' leaves everything unchanged, so print quality is unaffected. 'Recommended' and 'Extreme' keep text and lines sharp but scale pictures down to about 150 or 100 DPI, which is fine on screen and can look softer in print."
           },
           {
             question: "Is there a file size limit?",
@@ -396,14 +399,14 @@ location ~* \\.pdf$ {
     category: "compression",
     tags: ["CAD PDF", "Architecture", "Vector Bloat", "Blueprints", "Performance"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
-      toolId: "compress",
-      title: "Flatten Heavy CAD Drawings for Field Viewing",
-      description: "Re-render dense vector sheets as images so they pan and zoom faster on tablets — or keep vectors with the lossless preset.",
-      buttonText: "Optimize CAD PDF",
-      href: "/tools/compress-pdf",
+      toolId: "pdfToImages",
+      title: "Turn Heavy CAD Sheets into Pictures",
+      description: "Save dense vector sheets as pictures at 150 or 300 DPI so they pan and zoom faster on tablets.",
+      buttonText: "Open PDF to Images",
+      href: "/tools/pdf-to-images",
       highlightText: "Runs in your browser"
     },
     blocks: [
@@ -434,7 +437,7 @@ location ~* \\.pdf$ {
         type: "callout",
         variant: "tip",
         title: "Why Flattening Helps on Tablets",
-        text: "Re-rendering a dense vector sheet as a single page image (the 'Recommended' preset) means the viewer draws one bitmap instead of re-processing every path, which typically makes panning and zooming much smoother. The trade-off is that you lose vector precision and selectable text."
+        text: "When a dense vector sheet is saved as one picture, the viewer draws one bitmap instead of re-processing every path, which typically makes panning and zooming much smoother. The trade-off is that you lose vector precision and selectable text."
       },
       {
         type: "heading2",
@@ -445,39 +448,39 @@ location ~* \\.pdf$ {
         type: "list",
         ordered: false,
         items: [
-          "For field review on tablets (use 'Recommended'): Flattens each sheet into an image that scrolls easily. Check that small dimensions are still readable at about 100 DPI.",
-          "For vector submittals (use 'Lossless / High Quality'): Clears metadata and re-packs the file while keeping every vector line for measurement on desktop.",
+          "For field review on tablets (use [PDF to Images](/tools/pdf-to-images)): Saves each sheet as a picture that scrolls easily. Pick 300 DPI and check that small dimensions are still readable. [Images to PDF](/tools/images-to-pdf) puts the pictures back into one PDF.",
+          "For vector submittals (use [Compress PDF](/tools/compress-pdf)): Packs the file and makes embedded photos smaller while keeping every vector line for measurement on desktop.",
           "For sending only a few sheets (use [Split PDF](/tools/split-pdf)): Extract the 5 relevant sheets instead of emailing the full 120-sheet set."
         ]
       },
       {
         type: "step",
         number: 1,
-        title: "Load Your Drawing Set into the Compressor",
-        text: "Drop your architectural or engineering PDF into [Compress PDF](/tools/compress-pdf)."
+        title: "Load Your Drawing Set",
+        text: "Drop your architectural or engineering PDF into [PDF to Images](/tools/pdf-to-images) and choose PNG for sharp lines."
       },
       {
         type: "step",
         number: 2,
-        title: "Pick 'Recommended' for Speed or 'Lossless' for Vectors",
-        text: "'Recommended' flattens heavy sheets into images; 'Lossless / High Quality' keeps the vector paths."
+        title: "Put the Sheets Back into One PDF",
+        text: "Unzip the pictures, drop them into [Images to PDF](/tools/images-to-pdf) and pick 'Fit Image Size'. Skip this step if the field team can work with picture files."
       },
       {
         type: "step",
         number: 3,
         title: "Check & Distribute",
-        text: "Open the result on the target device, zoom into fine details, and share it with the field team."
+        text: "Open the result on the target device and zoom into fine details. Keep the original PDF for printing to scale, because the picture version uses smaller pages."
       },
       {
         type: "toolCta",
-        toolId: "compress"
+        toolId: "pdfToImages"
       },
       {
         type: "faq",
         items: [
           {
-            question: "Does iKnowAPDF keep large sheet sizes like Arch D (24x36) and Arch E (36x48)?",
-            answer: "Yes. The compressor reads each page's width and height in PDF points and creates the output page at the same size."
+            question: "Does Compress PDF keep large sheet sizes like Arch D (24x36) and Arch E (36x48)?",
+            answer: "Yes. Compress PDF never changes the page size. A PDF made from pictures with Images to PDF uses smaller pages, so print from the original."
           },
           {
             question: "Why did AutoCAD create so many comments in my PDF?",

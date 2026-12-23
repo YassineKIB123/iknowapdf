@@ -7,7 +7,7 @@
  * unlocked with that password. Files that open without one but block printing/copying/editing
  * ("owner" restrictions) can have those restrictions removed directly.
  */
-import { loadPdfJs } from "@/lib/pdf/pdf-utils";
+import { loadPdfJs, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 import { runQpdf } from "@/lib/pdf/qpdf";
 
 export type PdfLockState =
@@ -48,7 +48,7 @@ async function openWithPdfJs(bytes: Uint8Array, password?: string): Promise<any>
   return pdfjs.getDocument({
     data: bytes.slice(), // pdf.js transfers (detaches) the buffer it is given
     password,
-    isEvalSupported: false,
+    ...PDFJS_DOC_OPTIONS,
   }).promise;
 }
 

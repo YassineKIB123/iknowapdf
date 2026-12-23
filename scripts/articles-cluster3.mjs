@@ -8,15 +8,15 @@ export const cluster3Articles = [
     category: "legal",
     tags: ["Digital Signatures", "SHA-256", "eIDAS", "ESIGN Act", "Sign PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sign",
       title: "Sign a PDF in Your Browser",
-      description: "Draw, type, or upload your signature and optionally append a page listing SHA-256 hashes of the document — processed on your device.",
+      description: "Draw, type, or upload your signature and optionally add a signing record page with the SHA-256 fingerprint of your file. Processed on your device.",
       buttonText: "Open PDF Signer",
       href: "/tools/sign-pdf",
-      highlightText: "Optional SHA-256 summary page"
+      highlightText: "Optional signing record page"
     },
     blocks: [
       {
@@ -54,13 +54,13 @@ export const cluster3Articles = [
       },
       {
         type: "paragraph",
-        text: "In iKnowAPDF's [Sign PDF](/tools/sign-pdf) tool you can place drawn, typed, or uploaded signatures and date stamps, and tick **'Append Tamper-Evident SHA-256 Audit Certificate Page'**. When enabled, your browser's built-in Web Crypto API computes a SHA-256 hash of the original PDF and of the signed content, and the tool adds a summary page listing both:"
+        text: "In iKnowAPDF's [Sign PDF](/tools/sign-pdf) tool you can place drawn, typed, or uploaded signatures and dates, and tick **'Add a signing record page'**. Your browser's built-in Web Crypto API then computes the SHA-256 hash of the original PDF and writes it on a last page. After saving, the tool also shows the hash of the finished file on screen. The calculation is short:"
       },
       {
         type: "code",
         title: "Computing a SHA-256 Hash with the Web Crypto API",
         language: "ts",
-        code: `// Runs in your browser tab (see src/lib/pdf/pdf-utils.ts):
+        code: `// Runs in your browser tab (see src/lib/pdf/sign-pdf.ts):
 const hashBuffer = await window.crypto.subtle.digest("SHA-256", pdfBytes);
 const sha256Hex = Array.from(new Uint8Array(hashBuffer))
   .map((b) => b.toString(16).padStart(2, "0"))
@@ -70,7 +70,7 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
         type: "callout",
         variant: "warning",
         title: "A Hash Page Is Not a Certificate-Based Digital Signature",
-        text: "The summary page records fingerprints of the file at signing time. It is not a cryptographic PDF signature: PDF readers won't flag later edits automatically, and it doesn't identify the signer with a certificate. Keep your own copies of the original and signed files so the hashes can be checked later, and use a certificate-based signing service when a document requires one."
+        text: "The record page holds the fingerprint of the file as it was before signing. It is not a cryptographic PDF signature: PDF readers won't flag later edits automatically, and it doesn't identify the signer with a certificate. Keep your own copies of the original and signed files so the hashes can be checked later, and use a certificate-based signing service when a document requires one."
       },
       {
         type: "step",
@@ -81,14 +81,14 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
       {
         type: "step",
         number: 2,
-        title: "Add a Date & (Optionally) the SHA-256 Page",
-        text: "Add today's date stamp and, if you want an integrity record, tick 'Append Tamper-Evident SHA-256 Audit Certificate Page'."
+        title: "Add a Date & (Optionally) the Record Page",
+        text: "Add today's date and, if you want an integrity record, tick 'Add a signing record page'. Note the fingerprint of the signed file that appears after saving."
       },
       {
         type: "step",
         number: 3,
         title: "Download and Keep Copies",
-        text: "Download the signed PDF and store it together with the original so the listed hashes can be verified if questions come up later."
+        text: "Download the signed PDF and store it together with the original so the hash can be checked if questions come up later."
       },
       {
         type: "toolCta",
@@ -107,7 +107,7 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
           },
           {
             question: "Can I save my signature for next time?",
-            answer: "Yes. Saving a signature stores the image in your browser's localStorage on that device, so you can reuse it. Clear your browser data to remove it."
+            answer: "Yes. Your signature is kept in your browser on that device, so you can reuse it. You can delete it again in the tool."
           },
           {
             question: "Can I add a CONFIDENTIAL or APPROVED stamp while signing?",
@@ -130,7 +130,7 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
     category: "legal",
     tags: ["AES-256", "Encryption", "Password Protect", "Document Security", "Sanitize PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sanitize",
@@ -149,7 +149,7 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
         type: "callout",
         variant: "info",
         title: "What iKnowAPDF Does and Doesn't Do",
-        text: "iKnowAPDF does not currently add or remove PDF passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
+        text: "iKnowAPDF can remove a password you know with [Unlock PDF](/tools/unlock-pdf), but it does not add passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
       },
       {
         type: "heading2",
@@ -253,11 +253,11 @@ endobj`
           },
           {
             question: "Does sanitizing reduce image or font quality?",
-            answer: "No. Pages, fonts and images are copied without re-compression. Only document-level metadata and old revisions are dropped (bookmarks are not carried over)."
+            answer: "No. Pages, fonts, images, links and bookmarks stay as they are. Only metadata and old revisions are dropped."
           },
           {
             question: "Can iKnowAPDF recover a forgotten PDF password?",
-            answer: "No. iKnowAPDF doesn't crack or remove passwords. Store passwords in a password manager."
+            answer: "No. [Unlock PDF](/tools/unlock-pdf) removes a password you know, but it doesn't crack unknown ones. Store passwords in a password manager."
           }
         ]
       }
@@ -276,7 +276,7 @@ endobj`
     category: "legal",
     tags: ["Bank Statement", "Permissions Restricted", "CPA Workflow", "Financial Security"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "merge",
@@ -326,8 +326,8 @@ endobj
       {
         type: "callout",
         variant: "warning",
-        title: "iKnowAPDF Does Not Decrypt PDFs",
-        text: "Our tools don't remove passwords or decrypt files. Because the page content of a restricted PDF is encrypted, running it through tools like Merge or Sanitize may fail or produce blank pages. Use one of the options below instead."
+        title: "What Unlock PDF Can Do",
+        text: "If a statement opens without a password but blocks printing or copying, [Unlock PDF](/tools/unlock-pdf) can save a copy without those limits, on your own device. If the file asks for a password to open, you need that password. Check your bank's terms first. The options below work without any tool."
       },
       {
         type: "heading2",
@@ -371,7 +371,7 @@ endobj
           },
           {
             question: "Can iKnowAPDF open a PDF if I don't know the password?",
-            answer: "No. iKnowAPDF doesn't crack passwords or decrypt files."
+            answer: "No. iKnowAPDF doesn't crack passwords. If you know the password, [Unlock PDF](/tools/unlock-pdf) makes a copy that opens without it."
           },
           {
             question: "Will printing to PDF change transaction amounts or dates?",
@@ -398,12 +398,12 @@ endobj
     category: "legal",
     tags: ["Audit Trail", "Contract Signing", "ESIGN Act", "SHA-256", "Sign PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-11-04",
+    updatedAt: "2026-12-23",
     authorId: "yassine-k",
     toolCta: {
       toolId: "sign",
-      title: "Sign a Contract with a SHA-256 Summary Page",
-      description: "Add your signature and date, and optionally append a page listing SHA-256 hashes of the document — in your browser.",
+      title: "Sign a Contract with a Signing Record Page",
+      description: "Add your signature and date, and optionally add a last page with the SHA-256 fingerprint of the original file. Runs in your browser.",
       buttonText: "Open PDF Signer",
       href: "/tools/sign-pdf",
       highlightText: "No account needed"
@@ -446,30 +446,31 @@ endobj
       {
         type: "heading3",
         id: "audit-certificate-spec",
-        text: "What the iKnowAPDF Summary Page Contains"
+        text: "What the iKnowAPDF Record Page Contains"
       },
       {
         type: "paragraph",
-        text: "In [Sign PDF](/tools/sign-pdf), the optional SHA-256 page records the file name, page count, number of signatures placed, the signing time (UTC), and two SHA-256 hashes computed in your browser: one of the original file and one of the signed content before the summary page was added. For example:"
+        text: "In [Sign PDF](/tools/sign-pdf), the optional record page lists the file name, page count, signing time (UTC), how many signatures and stamps were placed and on which pages, and the SHA-256 hash of the original file. The hash of the signed file can't be printed inside that same file, so the tool shows it on screen after saving. An example:"
       },
       {
         type: "code",
-        title: "Example SHA-256 Summary Page",
+        title: "Example Signing Record Page",
         language: "text",
-        code: `=== CERTIFICATE OF COMPLETION & CRYPTOGRAPHIC AUDIT TRAIL ===
-Document File Name: Master_Services_Agreement_2026.pdf
-Original Page Count: 8 Page(s)
-Signatures / Stamps Placed: 2 Item(s)
+        code: `Signing record
 
-SHA-256 DIGESTS:
-Pre-Signing Source PDF SHA-256:
-  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-Post-Signing Payload SHA-256:
-  8f434346648f6b96df89dda901c5176b10e6d059612d559c41438b2929e741cf`
+File                    Master_Services_Agreement_2026.pdf
+Pages                   8
+Signed on               2026-12-23 14:05:12 UTC
+Signatures and stamps   2 (page 8)
+Type of signature       Electronic signature placed as a picture,
+                        without a certificate
+
+SHA-256 fingerprint of the original file
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
       },
       {
         type: "paragraph",
-        text: "These hashes let you show which original file was signed, as long as you keep that original. They do not identify who signed, and they are not a certificate-based PDF signature, so PDF readers will not warn about later edits."
+        text: "The hash lets you show which original file was signed, as long as you keep that original. It does not identify who signed, and it is not a certificate-based PDF signature, so PDF readers will not warn about later edits."
       },
       {
         type: "step",
@@ -480,8 +481,8 @@ Post-Signing Payload SHA-256:
       {
         type: "step",
         number: 2,
-        title: "Sign and Add the Summary Page",
-        text: "Open the agreement in [Sign PDF](/tools/sign-pdf), place your signature and date, and tick 'Append Tamper-Evident SHA-256 Audit Certificate Page'."
+        title: "Sign and Add the Record Page",
+        text: "Open the agreement in [Sign PDF](/tools/sign-pdf), place your signature and date, and tick 'Add a signing record page'. Write down the fingerprint of the signed file shown after saving, for example in the email you send it with."
       },
       {
         type: "step",
@@ -505,12 +506,12 @@ Post-Signing Payload SHA-256:
             answer: "Wherever you save them. iKnowAPDF doesn't store your documents; the file is processed in your browser and downloaded to your device, so keeping backups is up to you."
           },
           {
-            question: "Does the SHA-256 summary page cost extra?",
+            question: "Does the signing record page cost extra?",
             answer: "No. It is free and computed in your browser with the Web Crypto API."
           },
           {
             question: "Can someone alter the signed PDF after downloading it?",
-            answer: "Anyone can edit a PDF file. What the hashes give you is a way to check: if you still have your copies, any alteration of the original or signed content produces a different hash. A certificate-based digital signature is needed if you want PDF readers to detect changes automatically."
+            answer: "Anyone can edit a PDF file. The fingerprints give you a way to check: a changed file has a different SHA-256 than the one you noted. A certificate-based digital signature is needed if you want PDF readers to detect changes automatically."
           }
         ]
       }

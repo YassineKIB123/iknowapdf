@@ -18,6 +18,10 @@
 /qpdf/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Fonts for Office to PDF (/fonts/<set>-<version>/): versioned folders.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # OCR engine (/tesseract/<version>/) and language data (/tesseract/lang/<data-version>/): versioned.
 /tesseract/*
   Cache-Control: public, max-age=31536000, immutable

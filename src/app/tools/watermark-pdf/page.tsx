@@ -2,12 +2,12 @@
 
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import { downloadBlob, getVisualPageSize, visualToPagePoint } from "@/lib/pdf/pdf-utils";
-import type { PDFImage } from "pdf-lib";
+import { downloadBlob, loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
+import type { PageNumberPosition, WatermarkColor } from "@/lib/pdf/watermark-pdf";
 import {
   Stamp,
   Hash,
@@ -18,63 +18,78 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-type PageNumberPosition = "none" | "bottom-center" | "bottom-right" | "top-right";
-type WatermarkColor = "red" | "slate" | "blue";
-
-function renderUnicodeWatermarkPng(
-  text: string,
-  colorHex: string,
-  opacity: number
-): Uint8Array {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1200;
-  canvas.height = 1200;
-  const ctx = canvas.getContext("2d")!;
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate((-35 * Math.PI) / 180);
-  ctx.globalAlpha = opacity;
-  ctx.fillStyle = colorHex;
-  ctx.font = 'bold 88px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
-
-  const dataUrl = canvas.toDataURL("image/png");
-  canvas.width = 0;
-  canvas.height = 0;
-
-  const base64 = dataUrl.split(",")[1];
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    bytes[i] = bin.charCodeAt(i);
-  }
-  return bytes;
-}
-
 export default function WatermarkPdfPage() {
   const { t } = useLanguage();
   const [file, setFile] = useState<File | null>(null);
   const [watermarkText, setWatermarkText] = useState<string>("CONFIDENTIAL");
   const [watermarkColor, setWatermarkColor] = useState<WatermarkColor>("red");
-  const [opacity, setOpacity] = useState<number>(0.18);
+  const [opacity, setOpacity] = useState<number>(0.2);
   const [pageNumberPos, setPageNumberPos] = useState<PageNumberPosition>("bottom-center");
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const handleFileSelected = (files: File[]) => {
+  // The preview is the real result for page 1, not a drawing of it.
+  const [firstPage, setFirstPage] = useState<{ bytes: Uint8Array; totalPages: number } | null>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
+
+  const handleFileSelected = async (files: File[]) => {
     const selected = files[0];
     if (!selected) return;
-    setFile(selected);
     setErrorMessage(null);
     setSuccessMessage(null);
+    setFirstPage(null);
+    try {
+      const { doc } = await openPdfForEditing(await selected.arrayBuffer(), selected.name);
+      const { PDFDocument } = await import("pdf-lib");
+      const single = await PDFDocument.create();
+      single.addPage((await single.copyPages(doc, [0]))[0]);
+      setFirstPage({ bytes: await single.save({ updateFieldAppearances: false }), totalPages: doc.getPageCount() });
+      setFile(selected);
+    } catch (err: unknown) {
+      setFile(null);
+      setErrorMessage(err instanceof Error ? err.message : "This PDF could not be opened.");
+    }
   };
+
+  useEffect(() => {
+    if (!firstPage) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let pdf: any = null;
+      try {
+        const [{ doc }, { stampWatermark }, pdfjs] = await Promise.all([
+          openPdfForEditing(firstPage.bytes),
+          import("@/lib/pdf/watermark-pdf"),
+          loadPdfJs(),
+        ]);
+        await stampWatermark(doc, { text: watermarkText, color: watermarkColor, opacity, pageNumbers: pageNumberPos, totalPages: firstPage.totalPages });
+        pdf = await pdfjs.getDocument({ data: await doc.save({ updateFieldAppearances: false }), ...PDFJS_DOC_OPTIONS }).promise;
+        const page = await pdf.getPage(1);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 900 / Math.max(base.width, base.height) });
+        const buffer = document.createElement("canvas");
+        buffer.width = Math.round(viewport.width);
+        buffer.height = Math.round(viewport.height);
+        await page.render({ canvasContext: buffer.getContext("2d")!, viewport }).promise;
+        const canvas = previewRef.current;
+        if (cancelled || !canvas) return;
+        canvas.width = buffer.width;
+        canvas.height = buffer.height;
+        canvas.getContext("2d")!.drawImage(buffer, 0, 0);
+      } catch {
+        // The preview is a convenience; the download reports real errors.
+      } finally {
+        void pdf?.destroy();
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [firstPage, watermarkText, watermarkColor, opacity, pageNumberPos]);
 
   const handleApply = async () => {
     if (!file) return;
@@ -89,104 +104,14 @@ export default function WatermarkPdfPage() {
     setSuccessMessage(null);
 
     try {
-      const bytes = await file.arrayBuffer();
-      const { PDFDocument, rgb, degrees, StandardFonts } = await import("pdf-lib");
-      const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-      const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      const pages = pdfDoc.getPages();
-      const total = pages.length;
-
-      const colorMap: Record<WatermarkColor, ReturnType<typeof rgb>> = {
-        red: rgb(0.85, 0.12, 0.24),
-        slate: rgb(0.25, 0.28, 0.34),
-        blue: rgb(0.12, 0.35, 0.82),
-      };
-
-      const hexMap: Record<WatermarkColor, string> = {
-        red: "#d91f3d",
-        slate: "#404756",
-        blue: "#1f59d1",
-      };
-
-      const isAsciiOnly = /^[\x20-\x7E]*$/.test(rawTrimmed);
-      let unicodeStampImage: PDFImage | null = null;
-      if (rawTrimmed && !isAsciiOnly) {
-        const pngBytes = renderUnicodeWatermarkPng(
-          rawTrimmed,
-          hexMap[watermarkColor],
-          opacity
-        );
-        unicodeStampImage = await pdfDoc.embedPng(pngBytes);
-      }
-
-      pages.forEach((page, idx) => {
-        // Sizes and positions are worked out as the page appears on screen, then mapped into
-        // the page's own coordinates so rotated pages get the stamp in the right place.
-        const { width, height } = getVisualPageSize(page);
-
-        if (rawTrimmed) {
-          if (isAsciiOnly) {
-            const fontSize = Math.min(width, height) * 0.085;
-            const textWidth = boldFont.widthOfTextAtSize(rawTrimmed, fontSize);
-            const rad = (35 * Math.PI) / 180;
-            const pt = visualToPagePoint(
-              page,
-              width / 2 - (textWidth / 2) * Math.cos(rad),
-              height / 2 - (textWidth / 2) * Math.sin(rad)
-            );
-            page.drawText(rawTrimmed, {
-              x: pt.x,
-              y: pt.y,
-              size: fontSize,
-              font: boldFont,
-              color: colorMap[watermarkColor],
-              opacity,
-              rotate: degrees(35 + pt.rotation),
-            });
-          } else if (unicodeStampImage) {
-            const stampDim = Math.min(width, height) * 0.78;
-            const pt = visualToPagePoint(page, (width - stampDim) / 2, (height - stampDim) / 2);
-            page.drawImage(unicodeStampImage, {
-              x: pt.x,
-              y: pt.y,
-              width: stampDim,
-              height: stampDim,
-              rotate: degrees(pt.rotation),
-            });
-          }
-        }
-
-        if (pageNumberPos !== "none") {
-          const label = `Page ${idx + 1} of ${total}`;
-          const textWidth = regularFont.widthOfTextAtSize(label, 9.5);
-          let x = (width - textWidth) / 2;
-          let y = 22;
-
-          if (pageNumberPos === "bottom-right") {
-            x = width - textWidth - 32;
-            y = 22;
-          } else if (pageNumberPos === "top-right") {
-            x = width - textWidth - 32;
-            y = height - 28;
-          }
-
-          const pt = visualToPagePoint(page, x, y);
-          page.drawText(label, {
-            x: pt.x,
-            y: pt.y,
-            size: 9.5,
-            font: regularFont,
-            color: rgb(0.35, 0.38, 0.44),
-            rotate: degrees(pt.rotation),
-          });
-        }
-      });
-
-      const outBytes = await pdfDoc.save({ useObjectStreams: true });
+      const { doc } = await openPdfForEditing(await file.arrayBuffer(), file.name);
+      const { stampWatermark } = await import("@/lib/pdf/watermark-pdf");
+      await stampWatermark(doc, { text: rawTrimmed, color: watermarkColor, opacity, pageNumbers: pageNumberPos });
+      const outBytes = await doc.save({ useObjectStreams: true, updateFieldAppearances: false });
       const outName = `watermarked_${file.name}`;
       downloadBlob(outBytes, outName);
-      setSuccessMessage(`Success! Applied watermark and page numbers to "${outName}".`);
+      const added = [rawTrimmed && "watermark", pageNumberPos !== "none" && "page numbers"].filter(Boolean).join(" and ");
+      setSuccessMessage(`Added ${added} to "${outName}".`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to watermark PDF.";
       setErrorMessage(msg);
@@ -226,6 +151,13 @@ export default function WatermarkPdfPage() {
           />
         )}
 
+        {errorMessage && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         {file && (
           <div className="space-y-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
             <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -247,6 +179,7 @@ export default function WatermarkPdfPage() {
                 type="button"
                 onClick={() => {
                   setFile(null);
+                  setFirstPage(null);
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
@@ -372,12 +305,9 @@ export default function WatermarkPdfPage() {
               </div>
             </div>
 
-            {errorMessage && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
+            <div className="flex justify-center rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <canvas ref={previewRef} role="img" aria-label="Preview of page 1" className="max-h-[420px] w-auto max-w-full bg-white shadow-sm" />
+            </div>
 
             {successMessage && (
               <ToolSuccessAlert message={successMessage} />
