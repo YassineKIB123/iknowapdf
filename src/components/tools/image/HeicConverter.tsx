@@ -23,7 +23,9 @@ interface Item {
 let idCounter = 0;
 const nextId = () => `heic_${Date.now()}_${idCounter++}`;
 
-const ACCEPT = "image/heic,image/heif,.heic,.heif,.HEIC,.HEIF";
+const HEIC = "image/heic,image/heif,.heic,.heif";
+/** iPhones often hand over a photo that they already turned into a JPG. */
+const isJpeg = (file: File) => file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
 
 function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -55,9 +57,9 @@ export function HeicConverter({ initialTarget = "jpg" }: { initialTarget?: HeicT
   const handleFiles = (files: File[]) => {
     setError(null);
     setSuccess(null);
-    const heic = files.filter(isHeicFile);
+    const heic = files.filter((file) => isHeicFile(file) || isJpeg(file));
     if (heic.length < files.length) {
-      setError(`${files.length - heic.length} file(s) skipped: only .heic and .heif photos are converted here.`);
+      setError(`${files.length - heic.length} file(s) skipped: only .heic, .heif and .jpg photos are converted here.`);
     }
     setItems((prev) => [...prev, ...heic.map((file) => ({ id: nextId(), file, status: "pending" as const }))]);
   };
@@ -157,7 +159,8 @@ export function HeicConverter({ initialTarget = "jpg" }: { initialTarget?: HeicT
   return (
     <div className="space-y-5">
       <FileDropzone
-        accept={ACCEPT}
+        accept={`${HEIC},image/jpeg,.jpg,.jpeg`}
+        picker={HEIC}
         multiple={true}
         onFilesSelected={handleFiles}
         title="Drop iPhone HEIC photos here"

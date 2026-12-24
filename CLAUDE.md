@@ -10,7 +10,7 @@ Free, 100% in-browser PDF and image tools. Next.js 16 static export (`out/`) ser
 - Every file operation must stay client-side. Never add a server upload.
 
 ## Commands
-- `npm run dev`: broken since the localized routes were added ("You cannot use different slug names for the same dynamic path ('locale' !== 'slug')"). Use `npm run build`, then `npx wrangler dev`.
+- `npm run dev`: local dev server. The localized pages are in `src/app/[slug]/[tool]` (the language arrives as `slug`), because Next.js allows one name per dynamic level. A second folder such as `[locale]` next to `[slug]` breaks it again. It also rewrites `next-env.d.ts`: don't commit that.
 - `npm run build`: builds articles, runs `next build`, then `scripts/postbuild-seo.mjs` (generates the sitemap from the built HTML, fixes `<html lang>`, prints a validation report). Read the report and fix any errors.
 - `npm run seo:check`: the SEO report without writing files.
 - `npm run lint`.
@@ -37,6 +37,7 @@ Free, 100% in-browser PDF and image tools. Next.js 16 static export (`out/`) ser
 - Pages can have `/Rotate`. To draw on a page where the user sees it, use `getVisualPageSize` and `visualToPagePoint` (same file), not `page.getSize()` alone.
 - Images to PDF (`images-to-pdf.ts`, page geometry in `picture-page.ts`): never crops. JPEGs go in byte for byte, EXIF rotation is done with the drawing matrix, ICC profiles are kept. Formats PDF can't hold are drawn on a canvas (max 4000 px). HEIC to PDF and Convert use the same function.
 - `src/lib/file-types.ts` says what each tool opens. The home page drop, guide buttons and file pickers use it; add a new tool there.
+- File pickers: give `<input type="file">` its list through `pickerTypes()` (`FileDropzone` does). Android lists every file as soon as the list has one extension it doesn't know (.jfif, .log, .pages, .numbers), and opens the photo picker only when every entry is a picture. `convertPicker()` narrows the list per page, e.g. Word files on /word-to-pdf; dropped files are still checked against the full `accept`.
 - Edit PDF (2026-12-23): `src/lib/pdf/editor/` + `src/components/tools/editor/`. It rewrites the page's own content stream: changed or deleted text and text under a whiteout is taken out, covered picture parts are erased, the rest of the page stays as it was. `save.ts` reports pages where something could only be covered. Never go back to flattening pages.
 - It reads text through private pdf.js hooks, and `public/pdfjs/pdf.worker.min.js` is patched: `beginMarkedContentProps` gets a third argument with the raw `/ActualText`. pdf.js is pinned to 3.11.174; an upgrade needs that patch again and a full editor test.
 - PDF to Word/Excel/PowerPoint/Text (2026-12-23): `src/lib/pdf/layout/`. `read-pages.ts` reads text, pictures and lines, `page-layout.ts` finds paragraphs, columns and tables, then `word-writer.ts`, `excel-writer.ts`, `pptx-writer.ts` and `text-writer.ts` write the files. Pages whose text layer is gibberish (fonts with no Unicode map; detector in `text-quality.ts`) or that are only an image are read with the self-hosted Tesseract (`read-scan.ts`).

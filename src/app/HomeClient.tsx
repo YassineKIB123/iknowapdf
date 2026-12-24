@@ -40,7 +40,7 @@ import {
 import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
 import { DICTIONARY } from "@/lib/i18n/translations";
 import { useLanguage } from "@/context/LanguageContext";
-import { CONVERT_ACCEPT, toolOpens } from "@/lib/file-types";
+import { CONVERT_ACCEPT, pickerTypes, toolOpens } from "@/lib/file-types";
 import { getLanguageHref, toolHref, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
 
 type CategoryFilter = "all" | "popular" | "scan_edit" | "organize" | "convert";
@@ -710,7 +710,7 @@ export default function HomeClient() {
             <input
               ref={heroFileInputRef}
               type="file"
-              accept={CONVERT_ACCEPT}
+              accept={pickerTypes(CONVERT_ACCEPT)}
               multiple
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {

@@ -9,7 +9,7 @@ import { FileDropzone } from "@/components/tools/FileDropzone";
 import { useLanguage } from "@/context/LanguageContext";
 import { convertPdf } from "@/lib/pdf/universal-converter";
 import { downloadBlob } from "@/lib/pdf/pdf-utils";
-import { CONVERT_ACCEPT, NEWER_FORMAT } from "@/lib/file-types";
+import { CONVERT_ACCEPT, convertPicker, NEWER_FORMAT } from "@/lib/file-types";
 import { formatPageList } from "@/lib/pdf/layout/read-pages";
 import { ToolType } from "@/lib/pseo/pseo-data";
 import { OCR_LANGUAGES, type OcrLanguage } from "@/lib/ocr/ocr";
@@ -257,6 +257,7 @@ export default function UniversalConverterPage({
         {!file && (
           <FileDropzone
             accept={CONVERT_ACCEPT}
+            picker={convertPicker(initialToolType)}
             multiple={false}
             onFilesSelected={handleFileSelected}
           />
