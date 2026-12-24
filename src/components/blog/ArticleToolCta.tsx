@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Zap, ShieldCheck, Sparkles, UploadCloud } from "lucide-react";
 import { ToolCtaConfig } from "@/lib/blog/types";
-import { acceptFor } from "@/lib/file-types";
+import { acceptFor, pickerTypes } from "@/lib/file-types";
 
 interface ArticleToolCtaProps {
   cta: ToolCtaConfig;
@@ -31,7 +31,7 @@ export function ArticleToolCta({ cta }: ArticleToolCtaProps) {
       <input
         ref={fileInputRef}
         type="file"
-        accept={acceptFor(cta.href)}
+        accept={pickerTypes(acceptFor(cta.href))}
         multiple
         onChange={handleQuickFileSelect}
         className="hidden"

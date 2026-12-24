@@ -90,7 +90,7 @@ export interface HeicConvertOptions {
 }
 
 export function heicOutputName(name: string, type: HeicOutputType): string {
-  const base = name.replace(/\.(heic|heif)$/i, "") || "photo";
+  const base = name.replace(/\.(heic|heif|jpe?g)$/i, "") || "photo";
   return `${base}.${type === "image/png" ? "png" : "jpg"}`;
 }
 

@@ -22,6 +22,80 @@ const list = (extensions: string[]) => extensions.map((extension) => `.${extensi
 export const PICTURE_ACCEPT = `image/*,${list(PICTURES)}`;
 export const CONVERT_ACCEPT = list(CONVERTIBLE);
 
+const OFFICE = "application/vnd.openxmlformats-officedocument.";
+const MACRO = ".macroEnabled.12";
+const TYPES: Record<string, string[]> = {
+  pdf: ["application/pdf"],
+  docx: [`${OFFICE}wordprocessingml.document`],
+  docm: [`application/vnd.ms-word.document${MACRO}`],
+  dotx: [`${OFFICE}wordprocessingml.template`],
+  dotm: [`application/vnd.ms-word.template${MACRO}`],
+  doc: ["application/msword"],
+  dot: ["application/msword"],
+  rtf: ["application/rtf", "text/rtf"],
+  odt: ["application/vnd.oasis.opendocument.text"],
+  pages: ["application/vnd.apple.pages"],
+  xlsx: [`${OFFICE}spreadsheetml.sheet`],
+  xlsm: [`application/vnd.ms-excel.sheet${MACRO}`],
+  xltx: [`${OFFICE}spreadsheetml.template`],
+  xltm: [`application/vnd.ms-excel.template${MACRO}`],
+  xls: ["application/vnd.ms-excel"],
+  xlsb: [`application/vnd.ms-excel.sheet.binary${MACRO}`],
+  ods: ["application/vnd.oasis.opendocument.spreadsheet"],
+  numbers: ["application/vnd.apple.numbers"],
+  csv: ["text/csv", "text/comma-separated-values"],
+  tsv: ["text/tab-separated-values"],
+  pptx: [`${OFFICE}presentationml.presentation`],
+  pptm: [`application/vnd.ms-powerpoint.presentation${MACRO}`],
+  ppsx: [`${OFFICE}presentationml.slideshow`],
+  potx: [`${OFFICE}presentationml.template`],
+  ppt: ["application/vnd.ms-powerpoint"],
+  pps: ["application/vnd.ms-powerpoint"],
+  pot: ["application/vnd.ms-powerpoint"],
+  odp: ["application/vnd.oasis.opendocument.presentation"],
+  key: ["application/vnd.apple.keynote"],
+  txt: ["text/plain"],
+  log: ["text/plain"],
+  md: ["text/markdown"],
+  markdown: ["text/markdown"],
+  json: ["application/json"],
+  xml: ["text/xml", "application/xml"],
+  jpg: ["image/jpeg"],
+  jpeg: ["image/jpeg"],
+  jfif: ["image/jpeg"],
+  ...Object.fromEntries(["png", "webp", "heic", "heif", "avif", "gif", "bmp"].map((kind) => [kind, [`image/${kind}`]])),
+};
+
+/** Android gives up and lists every file when an accept list has an extension it doesn't know (or, for .key, knows as something else). */
+const UNKNOWN_TO_ANDROID = [".jfif", ".avif", ".pages", ".numbers", ".key", ".log"];
+
+/**
+ * An accept list for `<input type="file">` that also works on phones: file types first, then the
+ * extensions every phone knows. With it a PDF tool lists the PDFs and a picture tool opens the photos.
+ */
+export function pickerTypes(accept: string): string {
+  const tokens = accept.split(",");
+  const pictures = tokens.includes("image/*");
+  const types = tokens.flatMap((token) => (token.startsWith(".") ? (TYPES[token.slice(1)] ?? []) : [token]));
+  const extensions = tokens.filter((token) => token.startsWith(".") && !UNKNOWN_TO_ANDROID.includes(token));
+  return [...new Set([...types, ...extensions])]
+    // "image/*" says it all. Only HEIC needs its extension as well, for Windows.
+    .filter((token) => !pictures || token === "image/*" || !(token.startsWith("image/") || (PICTURES.includes(token.slice(1)) && !/^\.hei[cf]$/.test(token))))
+    .join(",");
+}
+
+const family = (newer: string, own: string[]) => list([...own, ...Object.keys(NEWER_FORMAT).filter((kind) => NEWER_FORMAT[kind] === newer)]);
+
+/** The files a visitor of a page such as /word-to-pdf is looking for. */
+export function convertPicker(toolType?: string): string {
+  if (toolType?.startsWith("pdf-to-")) return ".pdf";
+  if (toolType === "word-to-pdf") return family("docx", ["docx", "docm", "dotx", "dotm"]);
+  if (toolType === "excel-to-pdf") return family("xlsx", ["xlsx", "xlsm", "xltx", "xltm", "xls", "csv", "tsv"]);
+  if (toolType === "powerpoint-to-pdf") return family("pptx", ["pptx", "pptm", "ppsx", "potx"]);
+  if (toolType === "text-to-pdf") return ".txt,.md,.markdown,.json,.xml,.log";
+  return CONVERT_ACCEPT;
+}
+
 const TOOL_FILES: Record<string, { opens: string[]; several?: boolean }> = {
   "/tools/scan": { opens: PICTURES, several: true },
   "/tools/images-to-pdf": { opens: PICTURES, several: true },

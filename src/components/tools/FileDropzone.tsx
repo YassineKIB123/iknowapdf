@@ -4,9 +4,12 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { UploadCloud, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { pickerTypes } from "@/lib/file-types";
 
 interface FileDropzoneProps {
   accept: string;
+  /** What the file window lists, when that is less than what can be dropped. */
+  picker?: string;
   multiple?: boolean;
   onFilesSelected: (files: File[]) => void;
   title?: string;
@@ -30,6 +33,7 @@ function nameList(files: string[]): string {
 
 export function FileDropzone({
   accept,
+  picker = accept,
   multiple = false,
   onFilesSelected,
   title,
@@ -184,7 +188,7 @@ export function FileDropzone({
         <input
           ref={fileInputRef}
           type="file"
-          accept={accept}
+          accept={pickerTypes(picker)}
           multiple={multiple}
           onChange={(e) => {
             if (e.target.files) {

@@ -93,7 +93,7 @@ export const EN_INDEXED_PSEO_SLUGS: readonly string[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Indexed locale slugs (rendered by src/app/[locale]/[slug]); same set for
+// Indexed locale slugs (rendered by src/app/[slug]/[tool]); same set for
 // every locale.
 // ---------------------------------------------------------------------------
 

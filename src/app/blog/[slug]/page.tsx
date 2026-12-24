@@ -251,7 +251,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             </header>
 
             {/* Mobile TOC */}
-            <TableOfContents headings={headings} />
+            <TableOfContents headings={headings} as="menu" />
 
             {/* Rendered Body */}
             <ArticleRenderer blocks={article.blocks} defaultToolCta={article.toolCta} />
@@ -264,7 +264,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           </article>
 
           {/* Desktop Sticky Table of Contents */}
-          <TableOfContents headings={headings} />
+          <TableOfContents headings={headings} as="sidebar" />
         </div>
       </main>
 

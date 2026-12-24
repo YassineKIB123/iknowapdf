@@ -13,16 +13,17 @@ import { PseoPageView } from "@/components/seo/PseoPageView";
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
+/** /fr/merge-pdf and the like. Next.js wants one name per level, so the language arrives as `slug`. */
 interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
+  params: Promise<{ slug: string; tool: string }>;
 }
 
 export async function generateStaticParams() {
-  return SITE_LOCALES.flatMap((locale) => LOCALE_INDEXED_SLUGS.map((slug) => ({ locale, slug })));
+  return SITE_LOCALES.flatMap((locale) => LOCALE_INDEXED_SLUGS.map((tool) => ({ slug: locale, tool })));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale, slug } = await params;
+  const { slug: locale, tool: slug } = await params;
   const page = getPseoPage(locale as PseoLocale, slug);
   if (!page) return {};
 
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function LocalizedPseoPage({ params }: PageProps) {
-  const { locale, slug } = await params;
+  const { slug: locale, tool: slug } = await params;
   const page = getPseoPage(locale as PseoLocale, slug);
   if (!page) notFound();
   return <PseoPageView page={page} />;
