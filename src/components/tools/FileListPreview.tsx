@@ -131,7 +131,7 @@ export function FileListPreview({
               drag && drag.over === idx && drag.from !== idx ? "border-rose-500 ring-2 ring-rose-500/30" : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
             }`}
           >
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-mono text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                 {idx + 1}
               </span>
@@ -146,33 +146,33 @@ export function FileListPreview({
               </div>
 
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                <p dir="auto" className="line-clamp-2 text-sm font-semibold text-slate-900 [overflow-wrap:anywhere] sm:block sm:truncate rtl:text-right dark:text-white">
                   {file.name}
                 </p>
                 <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {pages !== undefined && `${pageCount(pages)} · `}{formatBytes(file.size)}
+                  {pages !== undefined && `${pageCount(pages)} · `}<bdi>{formatBytes(file.size)}</bdi>
                 </p>
                 {problems[id] && <p className="mt-0.5 text-xs text-red-700 dark:text-red-400">{problems[id]}</p>}
               </div>
             </div>
 
             {pages !== undefined && pages > 1 && (
-              <label className="order-last flex w-full items-center gap-2 text-xs font-semibold text-slate-600 sm:order-none sm:w-auto dark:text-slate-300">
-                <span>{say("Pages", "Pages", "Páginas", "Страницы", "الصفحات")}</span>
+              <label className="flex min-w-36 flex-1 items-center gap-2 text-xs font-semibold text-slate-600 sm:flex-none dark:text-slate-300">
+                <span className="hidden sm:inline">{say("Pages", "Pages", "Páginas", "Страницы", "الصفحات")}</span>
                 <input
                   type="text"
                   dir="ltr"
                   value={range}
-                  placeholder={say("all, or 1-3, 8", "toutes, ou 1-3, 8", "todas, o 1-3, 8", "все или 1-3, 8", "الكل أو 1-3, 8")}
+                  placeholder={say("all pages, or 1-3, 8", "tout, ou p. 1-3, 8", "todas, o pág. 1-3, 8", "все стр. или 1-3, 8", "كل الصفحات أو 1-3, 8")}
                   aria-label={`${say("Pages", "Pages", "Páginas", "Страницы", "الصفحات")}: ${file.name}`}
                   aria-invalid={Boolean(problems[id])}
                   onChange={(e) => onRange(id, e.target.value)}
-                  className={`w-full rounded-lg border bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-rose-500 focus:outline-none sm:w-36 dark:bg-slate-950 dark:text-white ${problems[id] ? "border-red-400" : "border-slate-200 dark:border-slate-700"}`}
+                  className={`w-full rounded-lg border bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 placeholder:font-sans focus:border-rose-500 focus:outline-none sm:w-40 dark:bg-slate-950 dark:text-white ${problems[id] ? "border-red-400" : "border-slate-200 dark:border-slate-700"}`}
                 />
               </label>
             )}
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="ms-auto flex items-center gap-1 shrink-0">
               {onMove && (
                 <button
                   type="button"
