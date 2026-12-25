@@ -102,7 +102,7 @@ const TOOL_FILES: Record<string, { opens: string[]; several?: boolean }> = {
   "/tools/compress-image": { opens: PICTURES, several: true },
   "/tools/heic-to-jpg": { opens: ["heic", "heif"], several: true },
   "/tools/image-to-text": { opens: [...PICTURES, "pdf"], several: true },
-  "/tools/convert": { opens: CONVERTIBLE },
+  "/tools/convert": { opens: CONVERTIBLE, several: true },
   "/tools/merge-pdf": { opens: ["pdf", ...PICTURES], several: true },
   "/tools/compress-pdf": { opens: ["pdf"], several: true },
   "/tools/watermark-pdf": { opens: ["pdf"], several: true },
