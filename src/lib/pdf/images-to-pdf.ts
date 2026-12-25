@@ -4,7 +4,7 @@ import {
   type PDFImage, type PDFRawStream,
 } from "pdf-lib";
 import { readJpegOrientation } from "./pdf-utils";
-import { placePicture, type PicturePage } from "./picture-page";
+import { placePicture, type PicturePage, type Turn } from "./picture-page";
 import { canvasBlob } from "@/lib/background";
 
 /** iPhone and camera photos carry a color profile; without it their colors come out duller. */
@@ -71,10 +71,16 @@ function matrixFor(turn: number, x: number, y: number, w: number, h: number): [n
   }
 }
 
-export async function imagesToPDF(files: File[], options: PicturePage): Promise<Uint8Array> {
+/** The EXIF orientation that follows when a picture is turned a quarter to the right. */
+const NEXT_TURN = [0, 6, 7, 8, 5, 2, 3, 4, 1];
+
+/** One page per picture. `turns` are the visitor's own turns, on top of what the camera wrote. */
+export async function imagesToPDF(files: File[], options: PicturePage, turns: Turn[] = []): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  for (const file of files) {
-    const { image, turn } = await embedPicture(pdf, file);
+  for (const [i, file] of files.entries()) {
+    const { image, turn: own } = await embedPicture(pdf, file);
+    let turn = own || 1;
+    for (let k = turns[i] ?? 0; k > 0; k--) turn = NEXT_TURN[turn] ?? 1;
     const [width, height] = turn >= 5 ? [image.height, image.width] : [image.width, image.height];
     const place = placePicture(width, height, options);
     const page = pdf.addPage(place.page);

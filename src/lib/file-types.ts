@@ -105,6 +105,7 @@ const TOOL_FILES: Record<string, { opens: string[]; several?: boolean }> = {
   "/tools/convert": { opens: CONVERTIBLE, several: true },
   "/tools/merge-pdf": { opens: ["pdf", ...PICTURES], several: true },
   "/tools/compress-pdf": { opens: ["pdf"], several: true },
+  "/tools/pdf-to-images": { opens: ["pdf"], several: true },
   "/tools/watermark-pdf": { opens: ["pdf"], several: true },
   "/tools/compare-pdf": { opens: ["pdf"], several: true },
   "/tools/resize-image": { opens: [...PICTURES, "svg"], several: true },

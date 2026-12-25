@@ -1,15 +1,18 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Images, Loader2, Target, Trash2, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Images, Loader2, RotateCw, Target, Trash2, X } from "lucide-react";
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 import { FileDropzone } from "@/components/tools/FileDropzone";
 import { ToolLayout } from "@/components/tools/ToolLayout";
+import { Check } from "@/components/tools/parts";
+import { useWords } from "@/components/tools/parts/useWords";
 import { useLanguage } from "@/context/LanguageContext";
 import { PICTURE_ACCEPT } from "@/lib/file-types";
 import { convertHeic, isHeicFile } from "@/lib/image/heic";
+import { packFiles } from "@/lib/image/picture";
 import { downloadBlob } from "@/lib/pdf/pdf-utils";
-import { placePicture, type PicturePage } from "@/lib/pdf/picture-page";
+import { placePicture, type PicturePage, type Turn } from "@/lib/pdf/picture-page";
 import { canvasBlob } from "@/lib/background";
 
 interface Picture {
@@ -19,6 +22,7 @@ interface Picture {
   url: string;
   width: number;
   height: number;
+  turn: Turn;
 }
 
 interface ImagesToPdfPageProps {
@@ -57,7 +61,7 @@ async function openFile(file: File): Promise<Picture> {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const small = await canvasBlob(canvas, "image/jpeg", 0.85);
     if (!small) throw new Error("no preview");
-    return { id: crypto.randomUUID(), file: ready, url: URL.createObjectURL(small), width, height };
+    return { id: crypto.randomUUID(), file: ready, url: URL.createObjectURL(small), width, height, turn: 0 };
   } finally {
     URL.revokeObjectURL(source);
   }
@@ -65,11 +69,14 @@ async function openFile(file: File): Promise<Picture> {
 
 export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {}) {
   const { t } = useLanguage();
+  const say = useWords();
   const labels = t.toolUi.imagesToPdf;
   const presetTarget = targetKb && Number.isFinite(targetKb) && targetKb > 0 ? Math.round(targetKb) : undefined;
 
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [layout, setLayout] = useState<PicturePage>({ orientation: "auto", margin: 0, pageSize: "A4" });
+  /** A PDF of its own for every picture. */
+  const [apart, setApart] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -115,6 +122,11 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
     setSuccess(null);
   };
 
+  const turn = (picture: Picture) => {
+    setPictures((prev) => prev.map((p) => (p === picture ? { ...p, turn: ((p.turn + 1) % 4) as Turn } : p)));
+    setSuccess(null);
+  };
+
   const remove = (picture: Picture) => {
     URL.revokeObjectURL(picture.url);
     setPictures((prev) => prev.filter((p) => p !== picture));
@@ -153,7 +165,7 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
         smaller.push(new File([result.blob], `page-${i + 1}.jpg`, { type: "image/jpeg" }));
       }
 
-      const candidate = await imagesToPDF(smaller, layout);
+      const candidate = await imagesToPDF(smaller, layout, pictures.map((p) => p.turn));
       if (candidate.length < best.length) best = candidate;
       if (candidate.length <= maxBytes) break;
 
@@ -169,7 +181,18 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
     setBusy(labels.converting);
     try {
       const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
-      let bytes = await imagesToPDF(pictures.map((p) => p.file), layout);
+      if (apart && pictures.length > 1 && !presetTarget) {
+        const made: { name: string; blob: Blob }[] = [];
+        for (const { file, turn } of pictures) {
+          const bytes = await imagesToPDF([file], layout, [turn]);
+          made.push({ name: `${file.name.replace(/\.[^.]+$/, "") || "image"}.pdf`, blob: new Blob([bytes as BlobPart], { type: "application/pdf" }) });
+        }
+        const { name, blob } = await packFiles(made, "images_pdf.zip");
+        downloadBlob(blob, name, "application/zip");
+        setSuccess(t.toolUi.convert.done.replace("{name}", name));
+        return;
+      }
+      let bytes = await imagesToPDF(pictures.map((p) => p.file), layout, pictures.map((p) => p.turn));
       let note = "";
       if (presetTarget) {
         const maxBytes = presetTarget * 1000;
@@ -223,12 +246,17 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
       faqs={[
         {
           question: "How do I combine multiple JPG or PNG images into one PDF?",
-          answer: `Drop all your images into the upload box, drag them into order, choose your page size (${labels.standardA4} or ${labels.fitImage}) and orientation, and click '${labels.convertBtn}'.`,
+          answer: `Drop all your images into the upload box, drag them into order, choose your page size (A4, US Letter or ${labels.fitImage}) and orientation, and click '${labels.convertBtn}'.`,
         },
         {
           question: "Can I create a borderless PDF with no white margins?",
           answer:
             "Yes. Choose 'Fit Image Size' with margins set to 'None', and every page gets the same shape as its picture. On A4 pages, a picture with a different shape than the paper leaves white space on two sides, because pictures are never cropped.",
+        },
+        {
+          question: "Can I turn a sideways photo, or get one PDF per picture?",
+          answer:
+            "Yes. The round arrow under a picture turns it by a quarter. Tick 'Make a separate PDF for each picture' and you get a ZIP with one PDF for every picture instead of one long file.",
         },
         {
           question: "Do my photos lose quality?",
@@ -255,10 +283,22 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
         {pictures.length > 0 && (
           <div className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
             <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900">
-              {choice("pageSize", labels.pageSize, [["A4", labels.standardA4], ["fit", labels.fitImage]])}
+              {choice("pageSize", labels.pageSize, [["A4", "A4"], ["Letter", "Letter"], ["fit", labels.fitImage]])}
               {choice("orientation", labels.orientation, [["auto", labels.auto], ["portrait", labels.portrait], ["landscape", labels.landscape]], layout.pageSize === "fit")}
               {choice("margin", labels.margins, [[0, labels.none], [20, labels.small], [40, labels.large]])}
             </div>
+
+            {pictures.length > 1 && !presetTarget && (
+              <Check
+                checked={apart}
+                disabled={busy !== null}
+                onChange={(on) => {
+                  setApart(on);
+                  setSuccess(null);
+                }}
+                label={say("Make a separate PDF for each picture", "Faire un PDF par image", "Hacer un PDF para cada imagen", "Отдельный PDF для каждой картинки", "إنشاء ملف PDF لكل صورة")}
+              />
+            )}
 
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -278,7 +318,8 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
 
             <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {pictures.map((picture, i) => {
-                const { page, x, y, width, height } = placePicture(picture.width, picture.height, layout);
+                const sideways = picture.turn % 2 === 1;
+                const { page, x, y, width, height } = placePicture(sideways ? picture.height : picture.width, sideways ? picture.width : picture.height, layout);
                 const wide = page[0] > page[1];
                 return (
                   <li
@@ -307,15 +348,17 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
                   >
                     <div className="flex aspect-square items-center justify-center rounded-lg bg-slate-100 p-2 dark:bg-slate-950">
                       <div className={`relative border border-slate-200 bg-white shadow ${wide ? "w-full" : "h-full"}`} style={{ aspectRatio: `${page[0]} / ${page[1]}` }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device */}
-                        <img
-                          src={picture.url}
-                          alt={fill(labels.pageOf, { n: i + 1, total: pictures.length })}
-                          draggable={false}
-                          decoding="async"
-                          className="absolute"
-                          style={{ left: `${(x / page[0]) * 100}%`, top: `${(y / page[1]) * 100}%`, width: `${(width / page[0]) * 100}%`, height: `${(height / page[1]) * 100}%` }}
-                        />
+                        <div className="absolute" style={{ left: `${(x / page[0]) * 100}%`, top: `${(y / page[1]) * 100}%`, width: `${(width / page[0]) * 100}%`, height: `${(height / page[1]) * 100}%` }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device */}
+                          <img
+                            src={picture.url}
+                            alt={fill(labels.pageOf, { n: i + 1, total: pictures.length })}
+                            draggable={false}
+                            decoding="async"
+                            className="absolute top-1/2 left-1/2 max-w-none"
+                            style={{ width: `${sideways ? (height / width) * 100 : 100}%`, height: `${sideways ? (width / height) * 100 : 100}%`, transform: `translate(-50%, -50%) rotate(${picture.turn * 90}deg)` }}
+                          />
+                        </div>
                       </div>
                     </div>
                     <p className="mt-1.5 truncate px-1 text-xs text-slate-600 dark:text-slate-300" title={picture.file.name}>
@@ -332,7 +375,10 @@ export default function ImagesToPdfPage({ targetKb }: ImagesToPdfPageProps = {})
                           </button>
                         </div>
                       )}
-                      <button type="button" disabled={busy !== null} onClick={() => remove(picture)} aria-label={`${t.common.remove}: ${picture.file.name}`} title={t.common.remove} className={`${iconButton} ms-auto hover:text-red-600`}>
+                      <button type="button" disabled={busy !== null} onClick={() => turn(picture)} aria-label={`${say("Rotate", "Pivoter", "Girar", "Повернуть", "تدوير")}: ${picture.file.name}`} title={say("Rotate", "Pivoter", "Girar", "Повернуть", "تدوير")} className={iconButton}>
+                        <RotateCw className="h-4 w-4" />
+                      </button>
+                      <button type="button" disabled={busy !== null} onClick={() => remove(picture)} aria-label={`${t.common.remove}: ${picture.file.name}`} title={t.common.remove} className={`${iconButton} hover:text-red-600`}>
                         <X className="h-4 w-4" />
                       </button>
                     </div>
