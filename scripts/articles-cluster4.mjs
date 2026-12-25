@@ -144,15 +144,15 @@ endobj`
     category: "archiving",
     tags: ["OCR", "Scanned PDF", "Tesseract", "Searchable PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-12-23",
+    updatedAt: "2026-12-25",
     authorId: "yassine-k",
     toolCta: {
-      toolId: "scan",
-      title: "Scan Paper Documents to a Clean PDF",
-      description: "Capture pages with your camera or upload photos, crop and straighten them, and apply a black-and-white filter that makes OCR and compression work better.",
-      buttonText: "Open Document Scanner",
-      href: "/tools/scan",
-      highlightText: "Camera stays on your device"
+      toolId: "ocrPdf",
+      title: "Make a Scanned PDF Searchable",
+      description: "Recognize the text of a scan in your browser and get the same PDF back, with words you can search, select and copy.",
+      buttonText: "Open OCR PDF",
+      href: "/tools/ocr-pdf",
+      highlightText: "No uploads"
     },
     blocks: [
       {
@@ -163,7 +163,7 @@ endobj`
         type: "callout",
         variant: "info",
         title: "Does iKnowAPDF Do OCR?",
-        text: "Yes. [Image to Text (OCR)](/tools/image-to-text) reads the text in images, screenshots and scanned PDFs inside your browser with Tesseract, so the file is never uploaded. It gives you plain text to copy or save; it does not turn a scan into a searchable PDF. For that, see the desktop options below."
+        text: "Yes, inside your browser with Tesseract, so the file is never uploaded. [OCR PDF](/tools/ocr-pdf) turns a scan into a searchable PDF that looks the same. [Image to Text (OCR)](/tools/image-to-text) gives you the plain text of images, screenshots and scanned PDFs to copy or save."
       },
       {
         type: "heading2",
@@ -207,6 +207,7 @@ ET`
         ordered: false,
         items: [
           "Built into your devices: Recent versions of iOS, macOS (Live Text), Android and Windows (Snipping Tool's text actions) can recognize text in images on-device.",
+          "In the browser: [OCR PDF](/tools/ocr-pdf) adds the searchable text layer on your own device, with nothing to install. A long document takes a few minutes.",
           "Desktop software: OCRmyPDF (free, uses Tesseract) adds a searchable text layer to existing PDFs on your own computer; Adobe Acrobat and other desktop editors also include OCR.",
           "Cloud OCR: Often the most accurate on difficult scans, but it means uploading the document — read the provider's retention and training policies first."
         ]
@@ -226,7 +227,7 @@ ET`
         type: "step",
         number: 2,
         title: "Run OCR with a Tool You Trust",
-        text: "[Image to Text (OCR)](/tools/image-to-text) reads the page in your browser and gives you the text to copy or save. To embed a searchable text layer in the PDF itself, use one of the desktop options above."
+        text: "[OCR PDF](/tools/ocr-pdf) puts a searchable text layer into the PDF itself. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads the page and gives you the text to copy or save."
       },
       {
         type: "step",
@@ -236,7 +237,7 @@ ET`
       },
       {
         type: "toolCta",
-        toolId: "scan"
+        toolId: "ocrPdf"
       },
       {
         type: "faq",
@@ -247,7 +248,7 @@ ET`
           },
           {
             question: "Why can't I select text in my scanned PDF?",
-            answer: "Because the page is just an image. It needs OCR to add a text layer. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
+            answer: "Because the page is just an image. It needs OCR to add a text layer, which [OCR PDF](/tools/ocr-pdf) does in your browser. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
           },
           {
             question: "Which languages can OCR handle?",
@@ -391,14 +392,14 @@ endobj`
     category: "archiving",
     tags: ["Flatten PDF", "AcroForm", "Read Only", "Form Fields", "Sanitize PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-12-23",
+    updatedAt: "2026-12-25",
     authorId: "yassine-k",
     toolCta: {
-      toolId: "sanitize",
-      title: "Flatten PDF Form Fields Locally",
-      description: "Bake filled-in form fields into the page content in your browser, and clear document metadata at the same time.",
-      buttonText: "Flatten PDF Forms",
-      href: "/tools/sanitize-pdf",
+      toolId: "flattenPdf",
+      title: "Flatten a PDF Form in Your Browser",
+      description: "Make filled-in fields, comments, stamps and drawings part of the page. The text stays selectable.",
+      buttonText: "Flatten a PDF",
+      href: "/tools/flatten-pdf",
       highlightText: "No uploads"
     },
     blocks: [
@@ -460,14 +461,14 @@ ET`
       {
         type: "step",
         number: 1,
-        title: "Open the Completed Form in the Sanitizer",
-        text: "Drop your filled PDF into [Sanitize PDF](/tools/sanitize-pdf)."
+        title: "Open the Completed Form in Flatten PDF",
+        text: "Drop your filled PDF into [Flatten PDF](/tools/flatten-pdf)."
       },
       {
         type: "step",
         number: 2,
-        title: "Enable Form Flattening",
-        text: "Turn on the option to flatten interactive form fields (it is switched on automatically when the file contains fields)."
+        title: "Choose What to Flatten",
+        text: "Keep form fields and comments selected, or only one of them. If you also want the author, title and other metadata removed, [Sanitize PDF](/tools/sanitize-pdf) can flatten the fields and clean the file in one go."
       },
       {
         type: "step",
@@ -477,7 +478,7 @@ ET`
       },
       {
         type: "toolCta",
-        toolId: "sanitize"
+        toolId: "flattenPdf"
       },
       {
         type: "faq",

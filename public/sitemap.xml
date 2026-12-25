@@ -92,7 +92,7 @@
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/aes-256-password-protect-pdf-locally</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/audit-trail-digital-signatures-contracts</loc>
@@ -100,7 +100,7 @@
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/client-side-ocr-scanned-pdf-text-extraction</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/compress-architectural-cad-drawings-pdf</loc>
@@ -120,7 +120,7 @@
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/flatten-interactive-pdf-form-fields</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/hipaa-compliant-pdf-processing-browser</loc>
@@ -140,7 +140,7 @@
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/permanent-pdf-redaction-vector-graphics</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://iknowapdf.lol/blog/reduce-pdf-size-below-200kb</loc>
@@ -566,6 +566,12 @@
     <loc>https://iknowapdf.lol/text-to-pdf</loc>
   </url>
   <url>
+    <loc>https://iknowapdf.lol/tools/add-page-numbers</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/compare-pdf</loc>
+  </url>
+  <url>
     <loc>https://iknowapdf.lol/tools/compress-image</loc>
   </url>
   <url>
@@ -575,7 +581,25 @@
     <loc>https://iknowapdf.lol/tools/convert</loc>
   </url>
   <url>
+    <loc>https://iknowapdf.lol/tools/convert-image</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/crop-image</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/crop-pdf</loc>
+  </url>
+  <url>
     <loc>https://iknowapdf.lol/tools/edit-pdf</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/extract-images</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/flatten-pdf</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/grayscale-pdf</loc>
   </url>
   <url>
     <loc>https://iknowapdf.lol/tools/heic-to-jpg</loc>
@@ -593,10 +617,25 @@
     <loc>https://iknowapdf.lol/tools/merge-pdf</loc>
   </url>
   <url>
+    <loc>https://iknowapdf.lol/tools/ocr-pdf</loc>
+  </url>
+  <url>
     <loc>https://iknowapdf.lol/tools/organize-pdf</loc>
   </url>
   <url>
     <loc>https://iknowapdf.lol/tools/pdf-to-images</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/protect-pdf</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/redact-pdf</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/repair-pdf</loc>
+  </url>
+  <url>
+    <loc>https://iknowapdf.lol/tools/resize-image</loc>
   </url>
   <url>
     <loc>https://iknowapdf.lol/tools/rotate-pdf</loc>

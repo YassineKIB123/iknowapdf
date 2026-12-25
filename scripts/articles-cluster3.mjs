@@ -130,14 +130,14 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
     category: "legal",
     tags: ["AES-256", "Encryption", "Password Protect", "Document Security", "Sanitize PDF"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-12-23",
+    updatedAt: "2026-12-25",
     authorId: "yassine-k",
     toolCta: {
-      toolId: "sanitize",
-      title: "Clean Hidden Metadata Before Encrypting",
-      description: "Clear document metadata and old revisions in your browser, then encrypt the clean file with the tool of your choice.",
-      buttonText: "Sanitize PDF First",
-      href: "/tools/sanitize-pdf",
+      toolId: "protectPdf",
+      title: "Add an AES-256 Password in Your Browser",
+      description: "Encrypt a PDF with a password, or block printing, copying and editing. The file and the password stay on your device.",
+      buttonText: "Protect a PDF",
+      href: "/tools/protect-pdf",
       highlightText: "No uploads"
     },
     blocks: [
@@ -149,7 +149,7 @@ const sha256Hex = Array.from(new Uint8Array(hashBuffer))
         type: "callout",
         variant: "info",
         title: "What iKnowAPDF Does and Doesn't Do",
-        text: "iKnowAPDF can remove a password you know with [Unlock PDF](/tools/unlock-pdf), but it does not add passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
+        text: "[Protect PDF](/tools/protect-pdf) encrypts a file with AES-256 in your browser, and [Unlock PDF](/tools/unlock-pdf) removes a password you know. Neither the file nor the password is uploaded. iKnowAPDF can't open a file whose password nobody remembers, so keep the original or store the password safely."
       },
       {
         type: "heading2",
@@ -234,11 +234,11 @@ endobj`
         type: "step",
         number: 3,
         title: "Encrypt the Clean File",
-        text: "Add an AES-256 password with a trusted desktop tool (for example `qpdf --encrypt <user-pw> <owner-pw> 256 -- in.pdf out.pdf`), and share the password through a different channel than the file."
+        text: "Open the clean file in [Protect PDF](/tools/protect-pdf) and set a long password. It uses AES-256 and encrypts the metadata too. On the command line, `qpdf --encrypt <user-pw> <owner-pw> 256 -- in.pdf out.pdf` does the same. Share the password through a different channel than the file."
       },
       {
         type: "toolCta",
-        toolId: "sanitize"
+        toolId: "protectPdf"
       },
       {
         type: "faq",

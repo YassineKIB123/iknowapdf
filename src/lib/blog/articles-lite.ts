@@ -31,6 +31,12 @@ const TOOL_CATEGORY_MAP: Record<string, string[]> = {
   pdfToImages: ["archiving", "compression"],
   watermark: ["security", "legal"],
   compressImage: ["compression", "guides"],
+  protectPdf: ["legal", "security"],
+  redactPdf: ["security", "legal"],
+  comparePdf: ["legal", "archiving"],
+  ocrPdf: ["archiving", "security"],
+  flattenPdf: ["archiving", "legal"],
+  repairPdf: ["archiving", "compression"],
 };
 
 function getAllArticlesLite(): ArticleLite[] {

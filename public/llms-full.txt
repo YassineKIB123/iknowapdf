@@ -69,7 +69,7 @@ All tools: https://iknowapdf.lol/pdf-tools
 
 ### Scan to PDF — https://iknowapdf.lol/tools/scan
 - Capture pages with a webcam or phone camera, or upload photos; edges are found automatically, with crop and perspective correction; filters: Original, Magic Color, Clean B&W, Grayscale; save multi-page PDFs.
-- Output is image-based (no text layer). To get the text out of a scan, use Image to Text (OCR): https://iknowapdf.lol/tools/image-to-text
+- Output is image-based (no text layer). To make the scan searchable, run it through OCR PDF: https://iknowapdf.lol/tools/ocr-pdf. To get only the text, use Image to Text (OCR): https://iknowapdf.lol/tools/image-to-text
 
 ### Convert — https://iknowapdf.lol/tools/convert
 - PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and text; Word, Excel, PowerPoint, images, Markdown, CSV and text to PDF.
@@ -101,10 +101,49 @@ All tools: https://iknowapdf.lol/pdf-tools
 - Converts iPhone HEIC/HEIF photos to JPG, PNG or a single PDF in any modern browser (native decoder in Safari, libheif/WebAssembly elsewhere). Batch conversion with ZIP download; EXIF metadata such as GPS location is not copied to the output. HEIC photos are also accepted by Images to PDF and Compress Image.
 
 ### Image to Text (OCR) — https://iknowapdf.lol/tools/image-to-text
-- Extracts text from JPG, PNG, WebP, BMP, GIF and HEIC images, pasted screenshots and scanned PDFs with Tesseract (tesseract.js) compiled to WebAssembly, entirely in the browser. Languages: English, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Hindi, Simplified Chinese (up to three at once). PDF pages that already have a text layer are copied directly unless "OCR every page" is ticked. Output is editable plain text (copy or .txt download). It does not add a searchable text layer to the PDF, and handwriting accuracy is limited.
+- Extracts text from JPG, PNG, WebP, BMP, GIF and HEIC images, pasted screenshots and scanned PDFs with Tesseract (tesseract.js) compiled to WebAssembly, entirely in the browser. Languages: English, Spanish, French, German, Portuguese, Italian, Russian, Arabic, Hindi, Simplified Chinese (up to three at once). PDF pages that already have a text layer are copied directly unless "OCR every page" is ticked. Output is editable plain text (copy or .txt download). To add a searchable text layer to the PDF itself, use OCR PDF. Handwriting accuracy is limited.
+
+### OCR PDF — https://iknowapdf.lol/tools/ocr-pdf
+- Makes scanned PDFs searchable: words are recognized with Tesseract in the browser and placed behind the page as invisible text. The pages look the same. Same ten languages as Image to Text, up to three at once.
+- Pages that already have text are left alone. Earlier OCR text can be replaced. Accuracy depends on the scan: 200 DPI or more and straight pages work best; numbers and names should be checked.
+
+### Protect PDF — https://iknowapdf.lol/tools/protect-pdf
+- Adds a password to open the file (256-bit AES, qpdf compiled to WebAssembly), or blocks printing, copying and editing without an open password. Pages, links, bookmarks and form fields stay the same. The password is never sent or stored; a forgotten one can't be recovered.
+
+### Redact PDF — https://iknowapdf.lol/tools/redact-pdf
+- Black out words by clicking, areas by dragging, every place a typed name appears, or all e-mail addresses, phone numbers and card numbers it finds.
+- Letters, picture parts, links, comments and form fields under a box are removed from the file, not covered. Removed words are also taken out of bookmarks and hidden form data. The result is opened again and checked for text under the boxes; if something could only be covered, the page is named.
+- Optional: delete the author, title, other properties and attached files. The original file is not changed.
+
+### Compare PDF — https://iknowapdf.lol/tools/compare-pdf
+- Compares the text of two PDFs in reading order and lists each word that was added, removed or changed, so text that only moved to another line or page is not reported. A second view compares how pages look, for drawings and scans. The comparison can be saved as a PDF.
+
+### Add Page Numbers — https://iknowapdf.lol/tools/add-page-numbers
+- Six positions, several number styles (1, 001, i, I, a, A), text around the number (for example "Page 1 of 20"), font, size, color, first number, page ranges, mirrored for double-sided printing, Bates numbers.
+
+### Crop PDF — https://iknowapdf.lol/tools/crop-pdf
+- Crop with a box, typed margins or automatic trimming of white margins, for all pages, some pages or each page on its own. Pages are not redrawn. By default the cut-off part is hidden; an option deletes it from the file.
+
+### Flatten PDF — https://iknowapdf.lol/tools/flatten-pdf
+- Makes form fields, comments, highlights, stamps and drawings part of the page while text stays selectable. An option turns every page into a picture. Flattening is not a protection by itself.
+
+### Repair PDF — https://iknowapdf.lol/tools/repair-pdf
+- Rebuilds PDFs with a broken index, page list or structure, searches the whole file for lost pages, and reports what was wrong. Content that is missing from the file can't be brought back.
+
+### Extract Images — https://iknowapdf.lol/tools/extract-images
+- Saves the pictures stored in a PDF. JPG pictures are taken out byte for byte, others are saved as PNG without loss. Charts drawn with lines are not pictures; use PDF to Images for those.
+
+### Grayscale PDF — https://iknowapdf.lol/tools/grayscale-pdf
+- Changes the colors of text, drawings, gradients, pictures and comments in the file itself to gray. Text stays selectable and sharp; links and form fields keep working.
+
+### Resize Image, Crop Image, Convert Image — https://iknowapdf.lol/tools/resize-image, https://iknowapdf.lol/tools/crop-image, https://iknowapdf.lol/tools/convert-image
+- Resize: pixels, percent, cm or inches with DPI, or ready-made sizes for social media and ID photos; many pictures at once.
+- Crop: free or fixed shapes (1:1, 4:3, 16:9, 35 × 45 mm and more), exact pixels, circle with transparent corners, rotate and flip.
+- Convert: JPG, PNG, WebP, HEIC, AVIF, GIF, BMP and SVG to JPG, PNG, WebP or ICO (favicon with six sizes).
+- New files carry no camera data or location.
 
 ### Not offered
-- Searchable PDF output (adding an OCR text layer to a PDF), adding PDF passwords, certificate-based digital signatures, validated PDF/A conversion.
+- Certificate-based digital signatures, validated PDF/A conversion, web page (URL) to PDF, cracking unknown passwords.
 
 ---
 
@@ -143,6 +182,9 @@ Upload-based services process files on their servers. iKnowAPDF processes them i
 
 ### Is iKnowAPDF safe for confidential documents?
 Files are not uploaded, which removes server-side storage and interception risk for the document itself. Whether a tool is acceptable for regulated data (for example under HIPAA or GDPR) is a decision for the user's organization; iKnowAPDF does not sign BAAs or make compliance certifications.
+
+### Can a scanned PDF be made searchable?
+Yes, with OCR PDF (https://iknowapdf.lol/tools/ocr-pdf). The recognition runs in the browser and the pages keep their look.
 
 ### Does compression keep text searchable?
 Yes, with all three presets. Only when a PDF can't reach a chosen size target any other way are its pages turned into pictures, and the tool says so when that happens.

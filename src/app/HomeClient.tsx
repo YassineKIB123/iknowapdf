@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
 import { DICTIONARY } from "@/lib/i18n/translations";
+import { MORE_TOOLS, type MoreTool } from "@/components/tools/more-tools";
 import { useLanguage } from "@/context/LanguageContext";
 import { CONVERT_ACCEPT, pickerTypes, toolOpens } from "@/lib/file-types";
 import { getLanguageHref, toolHref, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
@@ -104,6 +105,10 @@ const POPULAR_PSEO_LINKS = [
   { href: "/tools/heic-to-jpg", label: "HEIC to JPG" },
   { href: "/tools/image-to-text", label: "Image to text (OCR)" },
   { href: "/tools/organize-pdf", label: "Reorder, delete or extract PDF pages" },
+  { href: "/tools/protect-pdf", label: "Password protect a PDF" },
+  { href: "/tools/add-page-numbers", label: "Add page numbers to a PDF" },
+  { href: "/tools/redact-pdf", label: "Redact a PDF" },
+  { href: "/tools/ocr-pdf", label: "Make a scanned PDF searchable" },
   { href: "/compress-image-to-20kb", label: "Compress image to 20KB" },
   { href: "/compress-image-to-50kb", label: "Compress image to 50KB" },
   { href: "/compress-image-to-100kb", label: "Compress image to 100KB" },
@@ -117,6 +122,8 @@ const POPULAR_PSEO_LINKS = [
   { href: "/sign-pdf-on-iphone", label: "Sign PDF on iPhone" },
   { href: "/scan-pdf-on-android", label: "Scan to PDF on Android" },
 ];
+
+const IN_MENU = ["compress-pdf", "merge-pdf", "split-pdf", "rotate-pdf", "convert", "images-to-pdf", "pdf-to-images", "edit-pdf", "scan", "sign-pdf"].map((name) => `/tools/${name}`);
 
 const HOME_LANGS: AnyLocale[] = ["en", "fr", "es", "ru", "ar"];
 
@@ -404,9 +411,41 @@ export default function HomeClient() {
         iconBg: "bg-cyan-50 border-cyan-100 dark:bg-cyan-950/40 dark:border-cyan-900/50",
         iconColor: "text-cyan-600 dark:text-cyan-400",
       },
+      ...MORE_TOOLS.map(({ id, href, category, formats, icon, color }) => ({
+        id,
+        title: t.moreTools[id].title,
+        description: t.moreTools[id].desc,
+        href,
+        formats,
+        category,
+        popular: false,
+        icon,
+        iconBg: color.box,
+        iconColor: color.icon,
+      })),
     ],
     [t]
   );
+
+  /** Tools the menu doesn't name itself. */
+  const moreInMenu = (category: MoreTool["category"]) =>
+    toolsDirectory
+      .filter((tool) => tool.category === category && !IN_MENU.includes(tool.href))
+      .map(({ id, href, title, icon: Icon, iconColor }) => (
+        <Link
+          key={id}
+          href={toolUrl(href)}
+          onClick={() => setIsMegaMenuOpen(false)}
+          className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+        >
+          <Icon className={`h-4 w-4 shrink-0 ${iconColor}`} />
+          <span className="font-semibold text-xs">{title}</span>
+        </Link>
+      ));
+  const moreInFooter = (category: MoreTool["category"]) =>
+    MORE_TOOLS.filter((tool) => tool.category === category).map(({ id, href }) => (
+      <li key={id}><Link href={toolUrl(href)} className="hover:text-rose-600">{t.moreTools[id].title}</Link></li>
+    ));
 
   /** With a file dropped, only the tools that can open it are shown. */
   const usableTools = useMemo(
@@ -543,6 +582,7 @@ export default function HomeClient() {
                           <RotateCw className="h-4 w-4 text-amber-500" />
                           <span className="font-semibold text-xs">{t.tools.rotateTitle}</span>
                         </Link>
+                        {moreInMenu("organize")}
                       </div>
                     </div>
 
@@ -575,6 +615,7 @@ export default function HomeClient() {
                           <FileImage className="h-4 w-4 text-cyan-500" />
                           <span className="font-semibold text-xs">{t.tools.pdfToImagesTitle}</span>
                         </Link>
+                        {moreInMenu("convert")}
                       </div>
                     </div>
 
@@ -607,6 +648,7 @@ export default function HomeClient() {
                           <PenLine className="h-4 w-4 text-emerald-500" />
                           <span className="font-semibold text-xs">{t.tools.signTitle}</span>
                         </Link>
+                        {moreInMenu("scan_edit")}
                       </div>
                     </div>
                   </div>
@@ -1146,6 +1188,7 @@ export default function HomeClient() {
                 <li><Link href={toolUrl("/tools/rotate-pdf")} className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
                 <li><Link href={toolUrl("/tools/organize-pdf")} className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
                 <li><Link href="/jpg-to-pdf" className="hover:text-rose-600">{t.tools.imagesToPdfTitle}</Link></li>
+                {moreInFooter("organize")}
               </ul>
             </div>
 
@@ -1159,6 +1202,7 @@ export default function HomeClient() {
                 <li><Link href="/pdf-to-excel" className="hover:text-rose-600">PDF to Excel</Link></li>
                 <li><Link href="/excel-to-pdf" className="hover:text-rose-600">Excel to PDF</Link></li>
                 <li><Link href="/pdf-to-powerpoint" className="hover:text-rose-600">PDF to PowerPoint</Link></li>
+                {moreInFooter("convert")}
               </ul>
             </div>
 
@@ -1176,6 +1220,7 @@ export default function HomeClient() {
                 <li><Link href={toolUrl("/tools/unlock-pdf")} className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
                 <li><Link href={toolUrl("/tools/heic-to-jpg")} className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
                 <li><Link href={toolUrl("/tools/image-to-text")} className="hover:text-rose-600">{t.site.imageToText}</Link></li>
+                {moreInFooter("scan_edit")}
                 <li><Link href="/pdf-tools" className="hover:text-rose-600 font-semibold">{t.site.allTools}</Link></li>
               </ul>
             </div>

@@ -63,7 +63,7 @@ interface Candidate {
   bilevel: boolean;
 }
 
-function filterNames(dict: PDFDict): string[] {
+export function filterNames(dict: PDFDict): string[] {
   const filter = dict.lookup(name("Filter"));
   if (filter instanceof PDFName) return [filter.decodeText()];
   if (filter instanceof PDFArray) return filter.asArray().map((f) => (f instanceof PDFName ? f.decodeText() : ""));
@@ -150,7 +150,7 @@ function drawScaled(source: CanvasImageSource, sw: number, sh: number, width: nu
 }
 
 /** Plain RGB/gray JPEGs go straight to the browser's decoder; everything else goes through PDF.js. */
-async function decodeSimpleJpeg(c: Candidate, width: number, height: number): Promise<HTMLCanvasElement | null> {
+export async function decodeSimpleJpeg(c: Pick<Candidate, "stream" | "width" | "height">, width: number, height: number): Promise<HTMLCanvasElement | null> {
   const { dict, contents } = c.stream;
   const filters = filterNames(dict);
   if (filters.length !== 1 || filters[0] !== "DCTDecode" || dict.has(name("Decode"))) return null;
@@ -176,7 +176,7 @@ async function decodeSimpleJpeg(c: Candidate, width: number, height: number): Pr
 }
 
 /** Lets PDF.js decode any image type (CMYK, indexed, JPEG 2000, fax...) by putting it alone on a page. */
-async function decodeWithPdfJs(source: PDFDocument, c: Candidate, width: number, height: number): Promise<HTMLCanvasElement> {
+export async function decodeWithPdfJs(source: PDFDocument, c: Pick<Candidate, "stream">, width: number, height: number): Promise<HTMLCanvasElement> {
   const holder = await PDFDocument.create();
   const page = holder.addPage([width, height]);
   const bare = PDFRawStream.of(c.stream.dict.clone(), c.stream.contents);
