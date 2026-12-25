@@ -74,22 +74,22 @@ function restoreFieldGroups(doc: PDFDocument, sources: PageSource[]) {
 }
 
 /** Bookmarks and links are extras: a malformed outline must never stop the pages from being saved. */
-function addNavigation(output: PDFDocument, sources: PageSource[]) {
+function addNavigation(output: PDFDocument, sources: PageSource[], fileBookmarks?: boolean) {
   try {
-    rebuildNavigation(output, sources);
+    rebuildNavigation(output, sources, fileBookmarks);
   } catch (err: unknown) {
     console.warn("Bookmarks could not be carried over:", err);
   }
 }
 
-export async function selectPdfPages(sources: PageSource[]): Promise<Uint8Array> {
+export async function selectPdfPages(sources: PageSource[], fileBookmarks?: boolean): Promise<Uint8Array> {
   if (sources.every(({ doc }) => !doc.catalog.getAcroForm())) {
     const output = await PDFDocument.create();
     for (const { doc, indices } of sources) {
       const pages = await output.copyPages(doc, indices);
       pages.forEach((page) => output.addPage(page));
     }
-    addNavigation(output, sources);
+    addNavigation(output, sources, fileBookmarks);
     const saved = await output.save({ useObjectStreams: true });
     // Copied links drag their old target pages along as hidden leftovers; qpdf drops them.
     const compact = await runQpdf(["--object-streams=generate", "/in.pdf", "/out.pdf"], saved).catch(() => null);
@@ -112,7 +112,7 @@ export async function selectPdfPages(sources: PageSource[]): Promise<Uint8Array>
   output.catalog.getAcroForm()?.dict.delete(PDFName.of("XFA"));
   output.catalog.delete(PDFName.of("NeedsRendering"));
   restoreFieldGroups(output, sources);
-  addNavigation(output, sources);
+  addNavigation(output, sources, fileBookmarks);
   const serialized = await output.save({ useObjectStreams: true, updateFieldAppearances: false });
   const clean = await runQpdf(["/in.pdf", "/out.pdf"], serialized);
   if (!clean.output || (clean.code !== 0 && clean.code !== 3)) throw new Error(formError);

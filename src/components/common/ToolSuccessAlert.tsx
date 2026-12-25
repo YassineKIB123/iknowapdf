@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   CheckCircle2,
   Heart,
@@ -10,9 +11,14 @@ import {
   PenLine,
   FileEdit,
   Stamp,
+  Combine,
+  LockKeyhole,
   ArrowRight,
 } from "lucide-react";
 import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
+import { useLanguage } from "@/context/LanguageContext";
+import { canTakeAlong, takeAlong } from "@/lib/handoff";
+import { toolHref, type AnyLocale } from "@/lib/seo/site-index";
 
 interface ToolSuccessAlertProps {
   message: string;
@@ -24,6 +30,8 @@ export function ToolSuccessAlert({
   message,
   className = "",
 }: ToolSuccessAlertProps) {
+  const { t, language } = useLanguage();
+  const pathname = usePathname() || "";
   const [thankYouNotice, setThankYouNotice] = useState<boolean>(false);
 
   useEffect(() => {
@@ -41,11 +49,23 @@ export function ToolSuccessAlert({
   }, []);
 
   const nextTools = [
-    { label: "Compress PDF", href: "/tools/compress-pdf", icon: Minimize2 },
-    { label: "Sign PDF", href: "/tools/sign-pdf", icon: PenLine },
-    { label: "Edit PDF Text", href: "/tools/edit-pdf", icon: FileEdit },
-    { label: "Add Watermark", href: "/tools/watermark-pdf", icon: Stamp },
-  ];
+    { label: t.nav.compress, href: "/tools/compress-pdf", icon: Minimize2 },
+    { label: t.nav.sign, href: "/tools/sign-pdf", icon: PenLine },
+    { label: t.nav.edit, href: "/tools/edit-pdf", icon: FileEdit },
+    { label: t.nav.merge, href: "/tools/merge-pdf", icon: Combine },
+    { label: t.nav.watermark, href: "/tools/watermark-pdf", icon: Stamp },
+    { label: t.moreTools.protectPdf.title, href: "/tools/protect-pdf", icon: LockKeyhole },
+  ]
+    .filter(({ href }) => !pathname.includes(href.split("/").pop()!))
+    .slice(0, 5);
+  const withFile = nextTools.some(({ href }) => canTakeAlong(href));
+  const heading = {
+    EN: withFile ? "Take this file on to" : "Need another step?",
+    FR: withFile ? "Continuer avec ce fichier" : "Une autre étape ?",
+    ES: withFile ? "Seguir con este archivo" : "¿Otro paso más?",
+    RU: withFile ? "Продолжить с этим файлом" : "Что-то ещё?",
+    AR: withFile ? "تابع بهذا الملف" : "خطوة أخرى؟",
+  }[language];
 
   return (
     <div className="space-y-2.5">
@@ -66,14 +86,17 @@ export function ToolSuccessAlert({
         {/* Next Step Workflow Chaining */}
         <div className="flex flex-wrap items-center gap-2 border-t border-emerald-200/70 dark:border-emerald-900/60 pt-2.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mr-1">
-            Need another step?
+            {heading}
           </span>
           {nextTools.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={toolHref(item.href, language.toLowerCase() as AnyLocale)}
+                onClick={(e) => {
+                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey) takeAlong(item.href);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/80 bg-white hover:bg-emerald-100/70 dark:border-emerald-800 dark:bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 transition-colors shadow-2xs"
               >
                 <Icon className="h-3 w-3 text-rose-600" />

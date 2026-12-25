@@ -664,8 +664,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       "mergeBtn": "Merge PDFs",
       "merging": "Merging Documents...",
       "downloadBtn": "Download Merged PDF",
-      "addMorePrompt": "Add at least {n} more PDF to enable merging.",
-      "readyPrompt": "Ready to merge {n} PDFs into one file."
+      "addMorePrompt": "Add at least {n} more file to merge.",
+      "readyPrompt": "Ready to merge {n} files into one PDF."
     },
     "split": {
       "rangeTitle": "Page Range or Selection",
@@ -1128,8 +1128,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       "mergeBtn": "Fusionner les PDF",
       "merging": "Fusion des documents en cours...",
       "downloadBtn": "Télécharger le PDF fusionné",
-      "addMorePrompt": "Ajoutez au moins {n} autre PDF pour activer la fusion.",
-      "readyPrompt": "Prêt à fusionner {n} PDF en un seul fichier."
+      "addMorePrompt": "Ajoutez au moins {n} autre fichier pour fusionner.",
+      "readyPrompt": "Prêt à fusionner {n} fichiers en un seul PDF."
     },
     "split": {
       "rangeTitle": "Plage de pages ou sélection",
@@ -1592,8 +1592,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       "mergeBtn": "Unir archivos PDF",
       "merging": "Uniendo documentos...",
       "downloadBtn": "Descargar PDF unido",
-      "addMorePrompt": "Agregue al menos {n} PDF más para activar la unión.",
-      "readyPrompt": "Listo para unir {n} documentos en un solo PDF."
+      "addMorePrompt": "Agregue al menos {n} archivo más para unir.",
+      "readyPrompt": "Listo para unir {n} archivos en un solo PDF."
     },
     "split": {
       "rangeTitle": "Rango de páginas o selección",
@@ -2056,8 +2056,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       "mergeBtn": "Объединить файлы PDF",
       "merging": "Объединение документов...",
       "downloadBtn": "Скачать объединенный PDF",
-      "addMorePrompt": "Добавьте еще как минимум {n} PDF для объединения.",
-      "readyPrompt": "Готово к объединению {n} PDF в один файл."
+      "addMorePrompt": "Добавьте ещё как минимум {n} файл.",
+      "readyPrompt": "Готово к объединению в один PDF. Файлов: {n}."
     },
     "split": {
       "rangeTitle": "Диапазон страниц или выбор",
@@ -2520,7 +2520,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       "mergeBtn": "دمج ملفات PDF",
       "merging": "جاري دمج المستندات...",
       "downloadBtn": "تحميل ملف PDF المدمج",
-      "addMorePrompt": "أضف {n} ملف PDF آخر على الأقل لتفعيل خيار الدمج.",
+      "addMorePrompt": "أضف {n} ملفًا آخر على الأقل للدمج.",
       "readyPrompt": "جاهز لدمج {n} مستندات في ملف واحد."
     },
     "split": {

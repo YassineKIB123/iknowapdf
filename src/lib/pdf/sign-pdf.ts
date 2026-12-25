@@ -89,7 +89,7 @@ export async function signPdf(file: File, marks: PlacedMark[], watermark: string
   const wasSigned = hasSignature(doc);
   const pages = doc.getPages();
 
-  if (watermark.trim()) await stampWatermark(doc, { text: watermark, color: "red", opacity: 0.16, pageNumbers: "none" });
+  if (watermark.trim()) await stampWatermark(doc, { text: watermark, color: "#d91f3d", opacity: 0.16, pageNumbers: "none" });
 
   const images = new Map<string, PDFImage>();
   for (const { page: number, picture, ...at } of marks) {

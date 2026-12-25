@@ -80,8 +80,11 @@ interface Bookmark {
   children: Bookmark[];
 }
 
-/** Call after the pages are in `output`, in source order. Safe on any input: failures leave the pages as they are. */
-export function rebuildNavigation(output: PDFDocument, sources: NavigationSource[]) {
+/**
+ * Call after the pages are in `output`, in source order. Safe on any input: failures leave the pages as they are.
+ * `fileBookmarks`: true gives every file its own bookmark, false none; without it only files that come with bookmarks get them.
+ */
+export function rebuildNavigation(output: PDFDocument, sources: NavigationSource[], fileBookmarks?: boolean) {
   const pages = output.getPages();
   const roots: Bookmark[][] = [];
   let offset = 0;
@@ -143,10 +146,11 @@ export function rebuildNavigation(output: PDFDocument, sources: NavigationSource
   }
 
   for (const name of ["Outlines", "Dests"]) output.catalog.delete(key(name));
-  if (roots.every((level) => level.length === 0)) return;
+  const grouped = sources.length > 1 && fileBookmarks !== false;
+  if (roots.every((level) => level.length === 0) && !(grouped && fileBookmarks)) return;
 
-  let tree = roots[0];
-  if (sources.length > 1) {
+  let tree = roots.flat();
+  if (grouped) {
     let start = 0;
     tree = sources.map(({ title, indices }, i) => {
       const dest = output.context.obj([pages[start].ref, "Fit"]) as PDFArray;

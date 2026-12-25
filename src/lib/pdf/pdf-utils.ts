@@ -1,3 +1,4 @@
+import { rememberResult } from "@/lib/handoff";
 import { consumePendingDownload } from "@/lib/quota/usage-quota";
 import type { PDFDocument } from "pdf-lib";
 
@@ -224,24 +225,52 @@ export function visualToPagePoint(page: PdfLibPage, vx: number, vy: number): { x
   return { x: x + vx, y: y + vy, rotation: 0 };
 }
 
-/**
- * Merges multiple PDF File objects into a single PDF document client-side.
- */
-export async function mergePDFs(files: File[]): Promise<Uint8Array> {
-  if (files.length < 2) {
-    throw new Error("At least two PDF files are required to perform a merge.");
-  }
+export interface MergePart {
+  /** A PDF or a picture. */
+  file: File;
+  /** Such as "1-3, 8". Empty for all pages. */
+  pages?: string;
+}
 
+export interface MergeOptions {
+  /** A bookmark with the name of each file. */
+  bookmarks: boolean;
+  /** Blank pages, so that every file starts on the front of a sheet when both sides are printed. */
+  frontSides: boolean;
+}
+
+/**
+ * Merges PDFs and pictures into a single PDF document client-side.
+ */
+export async function mergePDFs(parts: MergePart[], { bookmarks, frontSides }: MergeOptions): Promise<Uint8Array> {
   const sources: { bytes: Uint8Array; doc: PDFDocument; indices: number[]; title: string }[] = [];
 
-  for (const rawFile of files) {
-    const file = await ensureUnlockedPdf(rawFile);
-    const { doc, bytes } = await openPdfForEditing(await file.arrayBuffer(), file.name);
-    sources.push({ bytes, doc, indices: doc.getPageIndices(), title: file.name.replace(/\.pdf$/i, "") });
+  for (const part of parts) {
+    const { name } = part.file;
+    let data: ArrayBuffer | Uint8Array;
+    if (part.file.type === "application/pdf" || /\.pdf$/i.test(name)) data = await (await ensureUnlockedPdf(part.file)).arrayBuffer();
+    else {
+      const { imagesToPDF } = await import("./images-to-pdf");
+      data = await imagesToPDF([part.file], { orientation: "auto", margin: 0, pageSize: "A4" });
+    }
+    const { doc, bytes } = await openPdfForEditing(data, name);
+    const indices = part.pages?.trim() ? parsePageRangeString(part.pages, doc.getPageCount()) : doc.getPageIndices();
+    sources.push({ bytes, doc, indices, title: name.replace(/\.[^.]+$/, "") });
   }
 
   const { selectPdfPages } = await import("./pdf-page-selection");
-  return selectPdfPages(sources);
+  const merged = await selectPdfPages(sources, bookmarks);
+  if (!frontSides) return merged;
+
+  const { doc } = await openPdfForEditing(merged);
+  let at = 0;
+  for (const { indices } of sources.slice(0, -1)) {
+    at += indices.length;
+    if (at % 2 === 0) continue;
+    const { width, height } = getVisualPageSize(doc.getPage(at - 1));
+    doc.insertPage(at++, [width, height]);
+  }
+  return doc.save({ useObjectStreams: true, updateFieldAppearances: false });
 }
 
 /**
@@ -255,6 +284,7 @@ export function downloadBlob(
 
   const blob =
     data instanceof Blob ? data : new Blob([data as BlobPart], { type: mimeType });
+  rememberResult(blob, fileName, mimeType);
   const objectUrl = URL.createObjectURL(blob);
 
   const downloadLink = document.createElement("a");

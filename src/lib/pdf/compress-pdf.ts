@@ -13,19 +13,31 @@ import { runQpdf } from "./qpdf";
 
 export type CompressionLevel = "extreme" | "recommended" | "low";
 
+export interface CompressOptions {
+  level: CompressionLevel;
+  /** Own numbers for the pictures, instead of the ones of the level. */
+  images?: ImageSettings;
+  /** Keep the file under this size, in KB. */
+  targetKb?: number;
+  gray?: boolean;
+  onProgress?: (current: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
 export interface CompressResult {
   bytes: Uint8Array;
   /** Pages were replaced by images to get under the requested size: text is no longer selectable. */
   flattened: boolean;
 }
 
-interface ImageSettings {
+export interface ImageSettings {
   dpi: number;
+  /** 0 to 1. */
   quality: number;
 }
 
 const PRESETS: Record<"extreme" | "recommended", ImageSettings> = {
-  recommended: { dpi: 150, quality: 0.72 },
+  recommended: { dpi: 150, quality: 0.62 },
   extreme: { dpi: 100, quality: 0.5 },
 };
 
@@ -346,7 +358,7 @@ async function pack(doc: PDFDocument): Promise<Uint8Array> {
 }
 
 /** Last resort for a size limit: every page becomes one JPEG. Returns null when that can't fit either. */
-async function flattenToTarget(bytes: Uint8Array, limit: number, onProgress?: (current: number, total: number) => void): Promise<Uint8Array | null> {
+async function flattenToTarget(bytes: Uint8Array, limit: number, onProgress?: (current: number, total: number) => void, signal?: AbortSignal): Promise<Uint8Array | null> {
   const pdfjs = await loadPdfJs();
   const pdf = await pdfjs.getDocument({ data: bytes.slice(), ...PDFJS_DOC_OPTIONS }).promise;
   try {
@@ -357,6 +369,7 @@ async function flattenToTarget(bytes: Uint8Array, limit: number, onProgress?: (c
       const out = await PDFDocument.create();
       let total = 600;
       for (let i = 1; i <= pages && total <= limit; i++) {
+        signal?.throwIfAborted();
         onProgress?.(i, pages);
         const page = await pdf.getPage(i);
         const size = page.getViewport({ scale: 1 });
@@ -384,13 +397,12 @@ async function flattenToTarget(bytes: Uint8Array, limit: number, onProgress?: (c
   }
 }
 
-export async function compressPDFDocument(
-  file: File,
-  level: CompressionLevel,
-  targetKb?: number,
-  onProgress?: (current: number, total: number) => void
-): Promise<CompressResult> {
-  const input = new Uint8Array(await (await ensureUnlockedPdf(file)).arrayBuffer());
+export async function compressPDFDocument(file: File, { level, images: own, targetKb, gray, onProgress, signal }: CompressOptions): Promise<CompressResult> {
+  let input = new Uint8Array(await (await ensureUnlockedPdf(file)).arrayBuffer());
+  if (gray) {
+    const { grayscalePdf } = await import("./grayscale-pdf");
+    input = new Uint8Array((await grayscalePdf(input, file.name, () => {}, signal)).bytes);
+  }
   const limit = targetKb ? targetKb * 1024 : 0;
   if (limit && input.length <= limit && level !== "extreme") return { bytes: input, flattened: false };
 
@@ -407,6 +419,7 @@ export async function compressPDFDocument(
     const c = images[index];
     const key = `${c.ref.tag}|${settings.dpi}|${settings.quality}`;
     if (!cache.has(key)) {
+      signal?.throwIfAborted();
       onProgress?.(index + 1, images.length);
       // One undecodable picture must not fail the whole file: it simply stays as it is.
       cache.set(key, await shrinkImage(doc, c, settings, Boolean(limit) && settings.dpi <= 100).catch(() => null));
@@ -420,7 +433,7 @@ export async function compressPDFDocument(
 
   if (!limit) {
     if (images.length > 0) {
-      const packed = await apply(PRESETS[level]);
+      const packed = await apply(own ?? PRESETS[level]);
       if (packed.length < best.length) best = packed;
     }
     return { bytes: best, flattened: false };
@@ -442,13 +455,23 @@ export async function compressPDFDocument(
       if ((await estimate(TARGET_LADDER[middle])) <= limit) high = middle;
       else low = middle + 1;
     }
-    for (let step = low; step < TARGET_LADDER.length; step++) {
-      const packed = await apply(TARGET_LADDER[step]);
+    const steps = TARGET_LADDER.slice(low);
+    if (low > 0) {
+      // The steps are far apart: halfway to the one before often fits as well, and looks better.
+      const [better, fitting] = [TARGET_LADDER[low - 1], TARGET_LADDER[low]];
+      const between = { dpi: Math.round((better.dpi + fitting.dpi) / 2), quality: (better.quality + fitting.quality) / 2 };
+      if ((await estimate(between)) <= limit) steps.unshift(between);
+    }
+    for (const step of steps) {
+      const packed = await apply(step);
       if (packed.length < best.length) best = packed;
       if (best.length <= limit) return { bytes: best, flattened: false };
     }
   }
 
-  const flat = await flattenToTarget(input, limit, onProgress).catch(() => null);
+  const flat = await flattenToTarget(input, limit, onProgress, signal).catch(() => {
+    signal?.throwIfAborted();
+    return null;
+  });
   return flat ? { bytes: flat, flattened: true } : { bytes: best, flattened: false };
 }

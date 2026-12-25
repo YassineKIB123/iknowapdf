@@ -5,7 +5,10 @@ import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
 import React, { useState, useEffect, useRef } from "react";
 import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
+import { NumberInput } from "@/components/tools/parts";
+import { useWords } from "@/components/tools/parts/useWords";
 import { useLanguage } from "@/context/LanguageContext";
+import type { Chapter } from "@/lib/pdf/split-plan";
 import {
   splitPDF,
   splitPDFIntoFiles,
@@ -25,7 +28,7 @@ import {
   Check,
 } from "lucide-react";
 
-type SplitMode = "single" | "ranges" | "every";
+type SplitMode = "single" | "ranges" | "every" | "size" | "bookmarks";
 
 interface PageThumb {
   pageNumber: number;
@@ -40,6 +43,9 @@ export default function SplitPdfPage() {
   const [thumbs, setThumbs] = useState<PageThumb[]>([]);
   const [mode, setMode] = useState<SplitMode>("single");
   const [everyN, setEveryN] = useState(1);
+  const [maxMb, setMaxMb] = useState(5);
+  /** The parts that the bookmarks give; null while they are read. */
+  const [chapters, setChapters] = useState<Chapter[] | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   /** Changes with every file, so thumbnails of a file that was replaced are thrown away. */
   const loadId = useRef(0);
@@ -67,6 +73,7 @@ export default function SplitPdfPage() {
 
     thumbs.forEach((thumb) => URL.revokeObjectURL(thumb.url));
     setThumbs([]);
+    setChapters(null);
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsLoadingDoc(true);
@@ -83,6 +90,10 @@ export default function SplitPdfPage() {
         .then(async (pdfjs) => {
           const buffer = await selected.arrayBuffer();
           const pdf = await pdfjs.getDocument({ data: buffer, ...PDFJS_DOC_OPTIONS }).promise;
+          import("@/lib/pdf/split-plan")
+            .then(({ readChapters }) => readChapters(pdf))
+            .catch(() => [])
+            .then((found) => loadId.current === current && setChapters(found));
           const urls: PageThumb[] = [];
           const canvas = document.createElement("canvas");
 
@@ -195,6 +206,7 @@ export default function SplitPdfPage() {
   /** Pages of each output file for the two ZIP modes. */
   const getFileGroups = (): number[][] => {
     if (!pageCount) return [];
+    if (mode === "bookmarks") return (chapters ?? []).map((chapter) => chapter.pages);
     if (mode === "ranges") {
       return rangeString
         .split(",")
@@ -214,8 +226,7 @@ export default function SplitPdfPage() {
     }
   })();
 
-  const tr = (en: string, fr: string, es: string, ru: string, ar: string) =>
-    ({ EN: en, FR: fr, ES: es, RU: ru, AR: ar })[language] ?? en;
+  const tr = useWords();
   const modes: { id: SplitMode; title: string; hint: string }[] = [
     {
       id: "single",
@@ -232,6 +243,18 @@ export default function SplitPdfPage() {
       title: tr("Split every few pages", "Découper régulièrement", "Dividir cada pocas páginas", "Делить через равные части", "تقسيم كل عدة صفحات"),
       hint: tr("Same number of pages per file", "Même nombre de pages par fichier", "Mismo número de páginas por archivo", "Поровну страниц в файле", "نفس عدد الصفحات لكل ملف"),
     },
+    {
+      id: "size",
+      title: tr("Split by file size", "Découper par taille", "Dividir por tamaño", "Делить по размеру", "تقسيم حسب الحجم"),
+      hint: tr("Every file small enough to email", "Chaque fichier assez léger pour un e-mail", "Cada archivo cabe en un correo", "Каждый файл пройдёт в письмо", "كل ملف صغير بما يكفي للبريد"),
+    },
+    {
+      id: "bookmarks",
+      title: tr("Split at bookmarks", "Découper aux signets", "Dividir por marcadores", "Делить по закладкам", "تقسيم عند الإشارات المرجعية"),
+      hint: chapters?.length === 0
+        ? tr("This PDF has no bookmarks", "Ce PDF n'a pas de signets", "Este PDF no tiene marcadores", "В этом PDF нет закладок", "لا توجد إشارات مرجعية في هذا الملف")
+        : tr("One file per chapter", "Un fichier par chapitre", "Un archivo por capítulo", "Файл на каждую главу", "ملف لكل فصل"),
+    },
   ];
 
   const handleSplit = async () => {
@@ -244,8 +267,20 @@ export default function SplitPdfPage() {
     try {
       const baseName = file.name.replace(/\.pdf$/i, "");
       if (mode !== "single") {
-        const groups = getFileGroups();
-        const parts = await splitPDFIntoFiles(file, groups, (now, total) => setProgress(`${now} / ${total}`));
+        let groups = getFileGroups();
+        let parts: Uint8Array[];
+        let extra = "";
+        if (mode === "size") {
+          const { splitBySize } = await import("@/lib/pdf/split-plan");
+          const sized = await splitBySize(file, maxMb * 1024 * 1024, (now, total) => setProgress(`${t.toolUi.split.page} ${now} / ${total}`));
+          groups = sized.parts.map((part) => part.pages);
+          parts = sized.parts.map((part) => part.bytes);
+          if (sized.tooLarge.length) extra = ` Larger than ${maxMb} MB on ${sized.tooLarge.length === 1 ? "its" : "their"} own: page ${sized.tooLarge.map((page) => page + 1).join(", ")}. Compress the PDF first to make ${sized.tooLarge.length === 1 ? "it" : "them"} smaller.`;
+          if (parts.length === 1) {
+            setErrorMessage(`This PDF is already ${extra ? "a single page" : `under ${maxMb} MB`}, so there is nothing to split.`);
+            return;
+          }
+        } else parts = await splitPDFIntoFiles(file, groups, (now, total) => setProgress(`${now} / ${total}`));
         const JSZip = (await import("jszip")).default;
         const zip = new JSZip();
         const digits = String(pageCount).length;
@@ -253,11 +288,13 @@ export default function SplitPdfPage() {
         parts.forEach((bytes, i) => {
           const [first, last] = [groups[i][0] + 1, groups[i][groups[i].length - 1] + 1];
           const pages = groups[i].length === 1 ? `page_${pad(first)}` : `pages_${pad(first)}-${pad(last)}`;
-          zip.file(`${mode === "ranges" ? `${i + 1}_` : ""}${baseName}_${pages}.pdf`, bytes);
+          const chapter = mode === "bookmarks" ? chapters?.[i].title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 80) : "";
+          const number = String(i + 1).padStart(String(parts.length).length, "0");
+          zip.file(chapter ? `${number} ${chapter}.pdf` : `${mode === "ranges" || mode === "bookmarks" ? `${number}_` : ""}${baseName}_${pages}.pdf`, bytes);
         });
         const zipName = `${baseName}_split.zip`;
         downloadBlob(await zip.generateAsync({ type: "blob" }), zipName, "application/zip");
-        setSuccessMessage(`Saved "${zipName}" with ${parts.length} PDF file${parts.length === 1 ? "" : "s"}.`);
+        setSuccessMessage(`Saved "${zipName}" with ${parts.length} PDF file${parts.length === 1 ? "" : "s"}.${extra}`);
         return;
       }
       const splitBytes = await splitPDF(file, rangeString);
@@ -357,18 +394,19 @@ export default function SplitPdfPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {modes.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   aria-pressed={mode === m.id}
+                  disabled={m.id === "bookmarks" && !chapters?.length}
                   onClick={() => {
                     setMode(m.id);
                     setErrorMessage(null);
                     setSuccessMessage(null);
                   }}
-                  className={`rounded-xl border p-3 text-left rtl:text-right transition-all ${
+                  className={`rounded-xl border p-3 text-left rtl:text-right transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                     mode === m.id
                       ? "border-rose-500 bg-rose-50/60 ring-2 ring-rose-500/20 dark:border-rose-500 dark:bg-rose-950/40"
                       : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
@@ -398,7 +436,45 @@ export default function SplitPdfPage() {
               </label>
             )}
 
-            {mode !== "every" && (
+            {mode === "size" && (
+              <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <span>{tr("Largest file", "Taille maximale", "Tamaño máximo", "Не больше", "أكبر حجم للملف")}</span>
+                <NumberInput
+                  value={maxMb}
+                  min={0.1}
+                  max={2000}
+                  decimals={1}
+                  disabled={isSplitting}
+                  onChange={(value) => {
+                    setMaxMb(value);
+                    setSuccessMessage(null);
+                  }}
+                  className="max-w-24"
+                />
+                <span>MB</span>
+                <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                  {tr("This PDF", "Ce PDF", "Este PDF", "Этот PDF", "هذا الملف")}: {(file.size / 1024 / 1024).toFixed(2)} MB
+                </span>
+              </label>
+            )}
+
+            {mode === "bookmarks" && chapters && (
+              <ol className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900" data-testid="chapters">
+                {chapters.map((chapter, i) => (
+                  <li key={chapter.pages[0]} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200">
+                      {i + 1}. {chapter.title || tr("Pages before the first bookmark", "Pages avant le premier signet", "Páginas antes del primer marcador", "Страницы до первой закладки", "الصفحات قبل أول إشارة مرجعية")}
+                    </span>
+                    <span dir="ltr" className="shrink-0 font-mono text-slate-500 dark:text-slate-400">
+                      {chapter.pages[0] + 1}
+                      {chapter.pages.length > 1 ? `–${chapter.pages[chapter.pages.length - 1] + 1}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {(mode === "single" || mode === "ranges") && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
@@ -522,7 +598,7 @@ export default function SplitPdfPage() {
               <button
                 type="button"
                 onClick={handleSplit}
-                disabled={isSplitting || (mode !== "every" && !rangeString.trim())}
+                disabled={isSplitting || ((mode === "single" || mode === "ranges") && !rangeString.trim())}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 disabled:cursor-not-allowed disabled:opacity-40 transition-all"
               >
                 {isSplitting ? (
