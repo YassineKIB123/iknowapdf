@@ -18,6 +18,7 @@ import {
   AlertCircle,
   Archive,
 } from "lucide-react";
+import { canvasBlob } from "@/lib/background";
 
 interface RenderedPage {
   pageNumber: number;
@@ -84,9 +85,8 @@ export default function PdfToImagesPage({
           await page.render({ canvasContext: ctx, viewport }).promise;
 
           const mimeType = selectedFormat === "png" ? "image/png" : "image/jpeg";
-          const encoded = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob((b) => b ? resolve(b) : reject(new Error("This page is too large to export at the selected resolution.")), mimeType, 0.92);
-          });
+          const encoded = await canvasBlob(canvas, mimeType, 0.92);
+          if (!encoded) throw new Error("This page is too large to export at the selected resolution.");
           const blob = await setImageDensity(encoded, dpi);
 
           renderedList.push({

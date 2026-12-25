@@ -4,6 +4,7 @@
  * it produced itself. This uses internals of the bundled pdf.js 3.11 (public/pdfjs).
  */
 import type { Box, OperatorList } from "./page-content";
+import { canvasBlob } from "@/lib/background";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- pdf.js is loaded as an untyped global script. */
 
@@ -132,7 +133,7 @@ export async function encodeCanvas(canvas: HTMLCanvasElement, forcePng = false):
     }
     sample.width = sample.height = 0;
   }
-  const save = (type: "jpeg" | "png") => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, `image/${type}`, 0.92));
+  const save = (type: "jpeg" | "png") => canvasBlob(canvas, `image/${type}`, 0.92);
   let blob = await save(photo ? "jpeg" : "png");
   // Soft gradients and textures are far smaller as JPEG.
   if (blob && !photo && opaque && blob.size > 250_000) {

@@ -3,6 +3,8 @@
  * and older Office files are full of them (clip art, logos, pasted charts).
  */
 
+import { canvasBlob } from "@/lib/background";
+
 type Point = [number, number];
 type Pen = { kind: "pen"; color: string | null; width: number; dash: number[] };
 type Brush = { kind: "brush"; color: string | null };
@@ -210,7 +212,7 @@ class Player {
 
   async finish(): Promise<Blob | null> {
     const blank = this.drawn === 0;
-    const png = blank ? null : await new Promise<Blob | null>((resolve) => this.canvas.toBlob(resolve, "image/png"));
+    const png = blank ? null : await canvasBlob(this.canvas, "image/png");
     this.canvas.width = this.canvas.height = 0;
     void this.white;
     return png;

@@ -6,6 +6,7 @@ import { loadFontkit } from "./fonts";
 import type { FontFile } from "./fonts";
 import type { LayoutHost } from "./layout-host";
 import { PX } from "./layout-host";
+import { canvasBlob } from "@/lib/background";
 
 /** Measurements in points. */
 export interface PageBox {
@@ -169,7 +170,7 @@ export async function embedPicture(doc: PDFDocument, src: string): Promise<PDFIm
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale * boost));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale * boost));
   canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  const png = await canvasBlob(canvas, "image/png");
   canvas.width = canvas.height = 0;
   if (!png) throw new Error("A picture could not be read.");
   return doc.embedPng(await png.arrayBuffer());

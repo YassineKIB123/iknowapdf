@@ -27,6 +27,7 @@ import {
   Layers,
   Check,
 } from "lucide-react";
+import { canvasBlob } from "@/lib/background";
 
 type SplitMode = "single" | "ranges" | "every" | "size" | "bookmarks";
 
@@ -106,9 +107,7 @@ export default function SplitPdfPage() {
               const ctx = canvas.getContext("2d");
               if (ctx) {
                 await page.render({ canvasContext: ctx, viewport }).promise;
-                const blob = await new Promise<Blob | null>((res) =>
-                  canvas.toBlob((b) => res(b), "image/jpeg", 0.72)
-                );
+                const blob = await canvasBlob(canvas, "image/jpeg", 0.72);
                 if (blob && loadId.current === current) {
                   urls.push({ pageNumber: i, url: URL.createObjectURL(blob) });
                   // Show pages as they are ready instead of making long files wait.

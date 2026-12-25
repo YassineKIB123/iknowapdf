@@ -5,6 +5,7 @@ import { drawPart } from "../layout/draw-part";
 import type { Box, OperatorList, Picture } from "../layout/page-content";
 import type { ImageUse, PageSource } from "./page-source";
 import type { StreamEdits } from "./take-out";
+import { canvasBlob } from "@/lib/background";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- pdf.js is loaded as an untyped global script. */
 
@@ -55,7 +56,7 @@ export async function embedCanvas(doc: PDFDocument, canvas: HTMLCanvasElement, s
   const jpeg = async () => {
     let blob: Blob | null = null;
     for (const quality of [0.93, 0.88, 0.82, 0.76]) {
-      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      blob = await canvasBlob(canvas, "image/jpeg", quality);
       if (!blob || blob.size <= size * 1.1) break;
     }
     return blob && (await doc.embedJpg(await blob.arrayBuffer())).ref;

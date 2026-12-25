@@ -10,6 +10,7 @@ import { ErrorNote, FileHeader, messageOf, pages as pagesOf, Workspace, inputCla
 import { PICTURE_ACCEPT, pickerTypes } from "@/lib/file-types";
 import type { Sheet } from "@/lib/pdf/organize-pdf";
 import { downloadBlob, ensureUnlockedPdf, loadPdfJs, openPdfForEditing, parsePageRangeString, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
+import { canvasBlob } from "@/lib/background";
 
 interface Source {
   name: string;
@@ -64,7 +65,7 @@ export default function OrganizePdfPage() {
         canvas.width = Math.max(1, Math.round(viewport.width));
         canvas.height = Math.max(1, Math.round(viewport.height));
         await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise.catch(() => {});
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.75));
+        const blob = await canvasBlob(canvas, "image/jpeg", 0.75);
         page.cleanup();
         if (!blob || session.current !== wanted) continue;
         const url = URL.createObjectURL(blob);

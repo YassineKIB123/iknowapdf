@@ -3,6 +3,7 @@ import type { PDFObject } from "pdf-lib";
 import { measureImagePlacements } from "./content-stream";
 import { ensureUnlockedPdf, loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS, readJpegOrientation } from "./pdf-utils";
 import { runQpdf } from "./qpdf";
+import { canvasBlob } from "@/lib/background";
 
 /**
  * PDF compression that works on the pictures inside the file: every embedded image is resampled to
@@ -211,7 +212,7 @@ export async function decodeWithPdfJs(source: PDFDocument, c: Pick<Candidate, "s
 }
 
 const toJpeg = async (canvas: HTMLCanvasElement, quality: number): Promise<Uint8Array | null> => {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+  const blob = await canvasBlob(canvas, "image/jpeg", quality);
   return blob && blob.type === "image/jpeg" ? new Uint8Array(await blob.arrayBuffer()) : null;
 };
 

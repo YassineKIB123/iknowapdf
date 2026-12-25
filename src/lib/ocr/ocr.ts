@@ -6,6 +6,8 @@
  */
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
 import { correctArabicNumbers } from "./arabic-numbers";
+import { cleanPage } from "./clean-page";
+import { canvasBlob } from "@/lib/background";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -51,12 +53,19 @@ interface TesseractBlock {
   paragraphs?: Array<{ lines?: TesseractLine[] }>;
 }
 
+interface Reading {
+  text: string;
+  confidence: number;
+  blocks?: TesseractBlock[] | null;
+}
+
 interface TesseractWorker {
   recognize: (
     image: unknown,
     options?: Record<string, unknown>,
     output?: Record<string, boolean>
-  ) => Promise<{ data: { text: string; confidence: number; blocks?: TesseractBlock[] | null } }>;
+  ) => Promise<{ data: Reading }>;
+  setParameters: (parameters: Record<string, string>) => Promise<unknown>;
   terminate: () => Promise<void>;
 }
 
@@ -217,29 +226,53 @@ function linesOf(blocks: TesseractBlock[] | null | undefined): OcrLine[] {
   return lines;
 }
 
+/** How much was read, counting only words the engine is sure enough about. */
+const readable = (lines: OcrLine[]) => lines.reduce((sum, { words }) => sum + (words ?? []).reduce((all, { text, confidence = 0 }) => all + (confidence > 60 ? (text.length * confidence) / 100 : 0), 0), 0);
+
+/** Ways to tell ink from paper: one limit for the whole page, or one for every spot. */
+const ONE_LIMIT = "0";
+const LOCAL_LIMITS = "2";
+
 /** A reusable OCR worker. The engine loads the first time something is read. */
 export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void, signal?: AbortSignal): OcrSession {
   let workerPromise: Promise<TesseractWorker> | null = null;
-  const recognize = async (canvas: HTMLCanvasElement, output?: Record<string, boolean>) => {
+  let limits = ONE_LIMIT;
+  const recognize = async (canvas: HTMLCanvasElement, wanted: string, output?: Record<string, boolean>) => {
     workerPromise ??= startWorker(languages, onLoad);
     const worker = await untilAborted(workerPromise, signal);
-    return (await untilAborted(worker.recognize(canvas, {}, output), signal)).data;
+    if (wanted !== limits) {
+      await untilAborted(worker.setParameters({ thresholding_method: wanted }), signal);
+      limits = wanted;
+    }
+    return (await untilAborted(worker.recognize((await canvasBlob(canvas, "image/png")) ?? canvas, {}, output), signal)).data;
   };
   const arabic = languages.includes("ara");
-  const again = async (canvas: HTMLCanvasElement) => linesOf((await recognize(canvas, { text: true, blocks: true })).blocks);
+  /** Bad scans are cleaned first. When that wasn't clearly needed, the page is read as it is too and the better reading counts. */
+  const read = async (canvas: HTMLCanvasElement, withLines: boolean): Promise<{ data: Reading; lines: OcrLine[] }> => {
+    const cleaned = cleanPage(canvas);
+    const output = withLines || arabic || cleaned ? { text: true, blocks: true } : undefined;
+    let page = cleaned?.clean ?? canvas;
+    let method = cleaned ? LOCAL_LIMITS : ONE_LIMIT;
+    let data = await recognize(page, method, output);
+    let lines = linesOf(data.blocks);
+    if (cleaned && !cleaned.grainy) {
+      const plain = await recognize(canvas, ONE_LIMIT, output);
+      const plainLines = linesOf(plain.blocks);
+      if (readable(plainLines) > readable(lines)) [page, method, data, lines] = [canvas, ONE_LIMIT, plain, plainLines];
+    }
+    if (arabic && lines.length) await correctArabicNumbers(page, lines, async (part) => linesOf((await recognize(part, method, { text: true, blocks: true })).blocks));
+    if (cleaned) cleaned.clean.width = cleaned.clean.height = 0;
+    return { data, lines };
+  };
   return {
     async readText(canvas) {
-      const data = await recognize(canvas, arabic ? { text: true, blocks: true } : undefined);
-      const lines = arabic ? linesOf(data.blocks) : [];
-      if (!lines.length) return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
-      await correctArabicNumbers(canvas, lines, again);
+      const { data, lines } = await read(canvas, false);
+      if (!arabic || !lines.length) return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
       const text = lines.map((line, i) => (i && line.paragraph !== lines[i - 1].paragraph ? "\n" : "") + line.text).join("\n");
       return { text: tidyText(text), confidence: Math.round(data.confidence || 0) };
     },
     async readLines(canvas) {
-      const data = await recognize(canvas, { text: true, blocks: true });
-      const lines = linesOf(data.blocks);
-      if (arabic) await correctArabicNumbers(canvas, lines, again);
+      const { data, lines } = await read(canvas, true);
       // Fallback when the engine gives no layout: plain lines, no positions.
       if (lines.length === 0) {
         const parts = tidyText(data.text || "").split(/\n\s*\n/);

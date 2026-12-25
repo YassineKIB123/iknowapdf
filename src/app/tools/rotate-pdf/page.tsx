@@ -17,6 +17,7 @@ import {
   FileText,
   AlertCircle,
 } from "lucide-react";
+import { canvasBlob } from "@/lib/background";
 
 interface PageThumbnail {
   pageNumber: number;
@@ -75,9 +76,7 @@ export default function RotatePdfPage() {
 
         if (ctx) {
           await page.render({ canvasContext: ctx, viewport }).promise;
-          const blob = await new Promise<Blob | null>((res) =>
-            canvas.toBlob((b) => res(b), "image/jpeg", 0.72)
-          );
+          const blob = await canvasBlob(canvas, "image/jpeg", 0.72);
           if (blob) {
             loadedThumbnails.push({
               pageNumber: i,

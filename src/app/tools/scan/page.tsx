@@ -15,7 +15,7 @@ const PICTURES = "image/*,.heic,.heif";
 let serial = 0;
 
 /** Lets the browser show the spinner before heavy work starts. */
-const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const nextPaint = () => (document.hidden ? Promise.resolve() : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
 
 export default function ScanToPdfPage() {
   const { t } = useLanguage();

@@ -5,6 +5,7 @@ import {
 } from "pdf-lib";
 import { readJpegOrientation } from "./pdf-utils";
 import { placePicture, type PicturePage } from "./picture-page";
+import { canvasBlob } from "@/lib/background";
 
 /** iPhone and camera photos carry a color profile; without it their colors come out duller. */
 async function keepColors(pdf: PDFDocument, image: PDFImage, jpeg: Uint8Array) {
@@ -27,10 +28,11 @@ async function keepColors(pdf: PDFDocument, image: PDFImage, jpeg: Uint8Array) {
   dict.set(PDFName.of("ColorSpace"), pdf.context.obj(["ICCBased", pdf.context.register(stream)]));
 }
 
-const encode = (canvas: HTMLCanvasElement, type: string, name: string) =>
-  new Promise<ArrayBuffer>((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob.arrayBuffer()) : reject(new Error(`"${name}" is too large for your browser.`))), type, 0.95)
-  );
+const encode = async (canvas: HTMLCanvasElement, type: string, name: string) => {
+  const blob = await canvasBlob(canvas, type, 0.95);
+  if (!blob) throw new Error(`"${name}" is too large for your browser.`);
+  return blob.arrayBuffer();
+};
 
 /** The picture and its EXIF orientation. The file's own bytes decide what it is, not its name. */
 async function embedPicture(pdf: PDFDocument, file: File): Promise<{ image: PDFImage; turn: number }> {

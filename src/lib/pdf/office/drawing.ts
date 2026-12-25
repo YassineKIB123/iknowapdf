@@ -1,6 +1,7 @@
 import type { ImagePaint, Paint, PathSegment, Rgba, VectorPath, VectorShape } from "./display-list";
 import { attr, emu, kid, kids, readColor } from "./ooxml";
 import type { ColorScheme, OfficePackage, Theme } from "./ooxml";
+import { canvasBlob } from "@/lib/background";
 
 /** DrawingML: fills, outlines and shape outlines used by Word, Excel and PowerPoint. */
 
@@ -68,7 +69,7 @@ async function recolored(ctx: DrawingContext, part: string, url: string, blip: E
       if (d[i + 3] < 255) clear = true;
     }
     c2d.putImageData(pixels, 0, 0);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, clear ? "image/png" : "image/jpeg", 0.92));
+    const blob = await canvasBlob(canvas, clear ? "image/png" : "image/jpeg", 0.92);
     canvas.width = canvas.height = 0;
     return blob && URL.createObjectURL(blob);
   });

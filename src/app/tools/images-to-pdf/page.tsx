@@ -10,6 +10,7 @@ import { PICTURE_ACCEPT } from "@/lib/file-types";
 import { convertHeic, isHeicFile } from "@/lib/image/heic";
 import { downloadBlob } from "@/lib/pdf/pdf-utils";
 import { placePicture, type PicturePage } from "@/lib/pdf/picture-page";
+import { canvasBlob } from "@/lib/background";
 
 interface Picture {
   id: string;
@@ -54,7 +55,7 @@ async function openFile(file: File): Promise<Picture> {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    const small = await canvasBlob(canvas, "image/jpeg", 0.85);
     if (!small) throw new Error("no preview");
     return { id: crypto.randomUUID(), file: ready, url: URL.createObjectURL(small), width, height };
   } finally {

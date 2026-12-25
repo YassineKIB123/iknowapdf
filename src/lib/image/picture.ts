@@ -1,5 +1,6 @@
 /** What the picture tools share: opening any picture, canvases that fit the device, and saving. */
 import { canEncodeWebp, decodeImage } from "./compress-image";
+import { canvasBlob } from "@/lib/background";
 
 export type PictureFormat = "jpg" | "png" | "webp";
 export const PICTURE_MIME: Record<PictureFormat, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
@@ -55,7 +56,7 @@ export function drawableSize(width: number, height: number): { width: number; he
 
 export async function encodePicture(canvas: HTMLCanvasElement, format: PictureFormat, quality = 0.92): Promise<Blob> {
   if (format === "webp" && !(await canEncodeWebp())) throw new Error("This browser can't save WebP. Choose JPG or PNG.");
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, PICTURE_MIME[format], quality));
+  const blob = await canvasBlob(canvas, PICTURE_MIME[format], quality);
   if (!blob || !blob.size) throw new Error("The picture is too large for this browser. Choose a smaller size.");
   return blob;
 }

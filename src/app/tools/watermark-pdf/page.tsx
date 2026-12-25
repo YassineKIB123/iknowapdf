@@ -13,6 +13,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { PICTURE_ACCEPT, pickerTypes } from "@/lib/file-types";
 import { downloadBlob, loadPdfJs, openPdfForEditing, parsePageRangeString, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 import type { PageNumberPosition, WatermarkFont, WatermarkOptions, WatermarkPicture, WatermarkPlace } from "@/lib/pdf/watermark-pdf";
+import { canvasBlob } from "@/lib/background";
 
 const COLORS = ["#d91f3d", "#404756", "#1f59d1", "#15803d", "#000000"];
 const PRESETS = ["CONFIDENTIAL", "DRAFT", "DO NOT COPY", "APPROVED"];
@@ -113,7 +114,7 @@ export default function WatermarkPdfPage() {
       const { openPicture } = await import("@/lib/image/signature");
       const { canvas, clear } = await openPicture(file, 2000);
       const mime = clear || file.type === "image/png" ? "image/png" : "image/jpeg";
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.9));
+      const blob = await canvasBlob(canvas, mime, 0.9);
       canvas.width = canvas.height = 0;
       if (!blob) throw new Error("This picture is too large for your browser.");
       setPicture({ bytes: new Uint8Array(await blob.arrayBuffer()), kind: mime === "image/png" ? "png" : "jpg", name: file.name });

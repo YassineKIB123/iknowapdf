@@ -1,6 +1,7 @@
 import { degrees, PDFArray, rgb, StandardFonts } from "pdf-lib";
 import type { PDFDocument, PDFFont, PDFImage, PDFPage } from "pdf-lib";
 import { getVisualPageSize, visualToPagePoint } from "./pdf-utils";
+import { canvasBlob } from "@/lib/background";
 
 export type PageNumberPosition = "none" | "bottom-center" | "bottom-right" | "top-right";
 export type WatermarkFont = "sans" | "serif" | "mono";
@@ -101,7 +102,7 @@ async function renderLine(text: string, color: string, stack: string): Promise<{
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, width / 2, px * 0.8);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  const blob = await canvasBlob(canvas, "image/png");
   canvas.width = 0;
   canvas.height = 0;
   if (!blob) throw new Error("The watermark text could not be drawn.");

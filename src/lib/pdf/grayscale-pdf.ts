@@ -11,6 +11,7 @@ import { decodeStream, getPageContent, isName, isString, numbersOf, parseContent
 import type { ContentOp, PdfOperand } from "./content-stream";
 import { withoutLeftovers } from "./flatten-pdf";
 import { loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS } from "./pdf-utils";
+import { nextTask } from "@/lib/background";
 
 export interface Grayscaled {
   bytes: Uint8Array;
@@ -689,7 +690,7 @@ export async function grayscalePdf(data: Uint8Array, name: string, onProgress: (
     signal?.throwIfAborted();
     if (i % 20 === 19) {
       onProgress("Looking for colors…", i / pageCount);
-      await new Promise((resolve) => setTimeout(resolve));
+      await nextTask();
     }
     const resources = page.node.Resources();
     // Pages can share their content. It is changed once.
