@@ -7,7 +7,9 @@
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
 import { correctArabicNumbers } from "./arabic-numbers";
 import { cleanPage } from "./clean-page";
-import { canvasBlob } from "@/lib/background";
+import { addLargePrint } from "./large-print";
+import { withPlainTables } from "./tables";
+import { canvasBlob, inLanes } from "@/lib/background";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -148,12 +150,12 @@ export function isPdfFile(file: File): boolean {
 }
 
 /** Settles with `work`, or right away when the user cancels: a stopped worker never answers. */
-function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
   return new Promise<T>((resolve, reject) => {
     const stop = () => reject(new OcrCancelled());
-    if (signal.aborted) return stop();
-    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
     work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
   });
 }
@@ -195,8 +197,10 @@ export interface OcrLine {
 }
 
 export interface OcrSession {
-  /** Lines with their positions, for tools that rebuild the layout of a page. */
-  readLines: (canvas: HTMLCanvasElement) => Promise<{ lines: OcrLine[]; confidence: number }>;
+  /** How many pages can be read at the same time. */
+  lanes: number;
+  /** Lines with their positions, for tools that rebuild the layout of a page. `quick` never reads twice: enough to tell which way is up. */
+  readLines: (canvas: HTMLCanvasElement, quick?: boolean) => Promise<{ lines: OcrLine[]; confidence: number }>;
   readText: (canvas: HTMLCanvasElement) => Promise<{ text: string; confidence: number }>;
   terminate: () => void;
 }
@@ -226,6 +230,13 @@ function linesOf(blocks: TesseractBlock[] | null | undefined): OcrLine[] {
   return lines;
 }
 
+/** Lines that are no text: the engine sees letters in photos and drawings too, but isn't sure about any of them. */
+function isJunk({ words = [] }: OcrLine): boolean {
+  if (!words.length || words.some(({ confidence }) => confidence === undefined)) return false;
+  const sum = words.reduce((all, { confidence }) => all + confidence!, 0);
+  return sum / words.length < 35 && words.every(({ text, confidence }) => confidence! < 70 || !/[\p{L}\p{N}]{2}/u.test(text));
+}
+
 /** How much was read, counting only words the engine is sure enough about. */
 const readable = (lines: OcrLine[]) => lines.reduce((sum, { words }) => sum + (words ?? []).reduce((all, { text, confidence = 0 }) => all + (confidence > 60 ? (text.length * confidence) / 100 : 0), 0), 0);
 
@@ -233,60 +244,140 @@ const readable = (lines: OcrLine[]) => lines.reduce((sum, { words }) => sum + (w
 const ONE_LIMIT = "0";
 const LOCAL_LIMITS = "2";
 
-/** A reusable OCR worker. The engine loads the first time something is read. */
-export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void, signal?: AbortSignal): OcrSession {
-  let workerPromise: Promise<TesseractWorker> | null = null;
-  let limits = ONE_LIMIT;
-  const recognize = async (canvas: HTMLCanvasElement, wanted: string, output?: Record<string, boolean>) => {
-    workerPromise ??= startWorker(languages, onLoad);
-    const worker = await untilAborted(workerPromise, signal);
-    if (wanted !== limits) {
-      await untilAborted(worker.setParameters({ thresholding_method: wanted }), signal);
-      limits = wanted;
+/** Engines to run side by side. Each one needs a core and 100 MB or more, so phones and small computers get fewer. */
+function enginesFor(): number {
+  const { hardwareConcurrency: cores = 2, deviceMemory: memory, userAgent, maxTouchPoints } = navigator as Navigator & { deviceMemory?: number };
+  const phone = /Android|iPhone|iPad|Mobile/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+  if (phone) return memory && memory >= 8 && cores >= 8 ? 2 : 1;
+  return Math.max(1, Math.min(memory && memory <= 4 ? 2 : 4, cores - 1));
+}
+
+interface Engine {
+  worker: TesseractWorker;
+  limits: string;
+}
+
+/** The first engine starts when something is read, the others when there is more to do at the same time. */
+function enginePool(languages: OcrLanguage[], size: number, onLoad?: (progress: number) => void, signal?: AbortSignal) {
+  const free: Engine[] = [];
+  const waiting: { take: (engine: Engine) => void; fail: (error: unknown) => void }[] = [];
+  const started = new Set<Promise<Engine>>();
+  let first: Promise<Engine> | null = null;
+  let most = size;
+  let closed = false;
+
+  const start = (loading?: (progress: number) => void) => {
+    if (closed) throw new OcrCancelled();
+    const engine = startWorker(languages, (progress) => !closed && loading?.(progress)).then((worker) => ({ worker, limits: ONE_LIMIT }));
+    started.add(engine);
+    engine.catch(() => started.delete(engine));
+    return engine;
+  };
+  const give = (engine: Engine) => {
+    const next = waiting.shift();
+    if (next) next.take(engine);
+    else free.push(engine);
+  };
+  const queue = () => new Promise<Engine>((take, fail) => waiting.push({ take, fail }));
+
+  async function take(): Promise<Engine> {
+    if (closed || signal?.aborted) throw new OcrCancelled();
+    if (!first) {
+      const engine = (first = start(onLoad));
+      engine.catch((error) => {
+        first = null;
+        waiting.splice(0).forEach(({ fail }) => fail(error));
+      });
+      return engine;
     }
-    return (await untilAborted(worker.recognize((await canvasBlob(canvas, "image/png")) ?? canvas, {}, output), signal)).data;
+    const engine = free.pop();
+    if (engine) return engine;
+    if (started.size >= most) return queue();
+    // The language data is on the device once the first engine runs.
+    const another = first.then(() => start());
+    started.add(another);
+    try {
+      return await another;
+    } catch (error) {
+      if (!first || closed) throw error;
+      most = Math.max(1, started.size - 1); // No room for one more: use the others.
+      return free.pop() ?? queue();
+    } finally {
+      started.delete(another);
+    }
+  }
+
+  return {
+    async run<T>(work: (engine: Engine) => Promise<T>): Promise<T> {
+      const engine = await untilAborted(take(), signal);
+      try {
+        return await untilAborted(work(engine), signal);
+      } finally {
+        if (!closed) give(engine);
+      }
+    },
+    close() {
+      closed = true;
+      waiting.splice(0).forEach(({ fail }) => fail(new OcrCancelled()));
+      for (const engine of started) engine.then(({ worker }) => worker.terminate()).catch(() => {}); // Rejected: it never started.
+    },
+  };
+}
+
+/** From here on a cleaned page is read well enough; reading the page as it is as well only takes time. */
+const SURE = 80;
+
+/** Reusable OCR engines. They load the first time something is read. */
+export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: number) => void, signal?: AbortSignal): OcrSession {
+  const lanes = enginesFor();
+  const pool = enginePool(languages, lanes, onLoad, signal);
+  const recognize = async (canvas: HTMLCanvasElement, wanted: string, output?: Record<string, boolean>) => {
+    const picture = (await canvasBlob(canvas, "image/png")) ?? canvas;
+    return pool.run(async (engine) => {
+      if (wanted !== engine.limits) {
+        await engine.worker.setParameters({ thresholding_method: wanted });
+        engine.limits = wanted;
+      }
+      return (await engine.worker.recognize(picture, {}, output)).data;
+    });
   };
   const arabic = languages.includes("ara");
-  /** Bad scans are cleaned first. When that wasn't clearly needed, the page is read as it is too and the better reading counts. */
-  const read = async (canvas: HTMLCanvasElement, withLines: boolean): Promise<{ data: Reading; lines: OcrLine[] }> => {
+  /** Bad scans are cleaned first. When that didn't clearly help, the page is read as it is too and the better reading counts. */
+  const read = async (source: HTMLCanvasElement, quick = false): Promise<{ lines: OcrLine[]; confidence: number }> => {
+    const canvas = withPlainTables(source, arabic || languages.includes("hin")) ?? source;
     const cleaned = cleanPage(canvas);
-    const output = withLines || arabic || cleaned ? { text: true, blocks: true } : undefined;
+    const output = { text: true, blocks: true };
     let page = cleaned?.clean ?? canvas;
     let method = cleaned ? LOCAL_LIMITS : ONE_LIMIT;
     let data = await recognize(page, method, output);
     let lines = linesOf(data.blocks);
-    if (cleaned && !cleaned.grainy) {
+    if (cleaned && !cleaned.grainy && !quick && data.confidence < SURE) {
       const plain = await recognize(canvas, ONE_LIMIT, output);
       const plainLines = linesOf(plain.blocks);
       if (readable(plainLines) > readable(lines)) [page, method, data, lines] = [canvas, ONE_LIMIT, plain, plainLines];
     }
-    if (arabic && lines.length) await correctArabicNumbers(page, lines, async (part) => linesOf((await recognize(part, method, { text: true, blocks: true })).blocks));
+    const readPart = async (part: HTMLCanvasElement) => linesOf((await recognize(part, method, output)).blocks);
+    if (arabic && lines.length && !quick) await correctArabicNumbers(page, lines, readPart);
+    // Fallback when the engine gives no layout: plain lines, no positions.
+    if (!lines.length) {
+      tidyText(data.text || "").split(/\n\s*\n/).forEach((part, paragraph) => {
+        for (const text of part.split("\n").map((l) => l.trim()).filter(Boolean)) lines.push({ text, x0: 0, y0: lines.length * 20, x1: 0, y1: lines.length * 20 + 16, paragraph });
+      });
+    }
+    lines = lines.filter((line) => !isJunk(line));
+    if (!quick) await addLargePrint(page, lines, readPart);
     if (cleaned) cleaned.clean.width = cleaned.clean.height = 0;
-    return { data, lines };
+    if (canvas !== source) canvas.width = canvas.height = 0;
+    return { lines, confidence: Math.round(data.confidence || 0) };
   };
   return {
+    lanes,
+    readLines: read,
     async readText(canvas) {
-      const { data, lines } = await read(canvas, false);
-      if (!arabic || !lines.length) return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
-      const text = lines.map((line, i) => (i && line.paragraph !== lines[i - 1].paragraph ? "\n" : "") + line.text).join("\n");
-      return { text: tidyText(text), confidence: Math.round(data.confidence || 0) };
+      const { lines, confidence } = await read(canvas);
+      return { text: tidyText(lines.map((line, i) => (i && line.paragraph !== lines[i - 1].paragraph ? "\n" : "") + line.text).join("\n")), confidence };
     },
-    async readLines(canvas) {
-      const { data, lines } = await read(canvas, true);
-      // Fallback when the engine gives no layout: plain lines, no positions.
-      if (lines.length === 0) {
-        const parts = tidyText(data.text || "").split(/\n\s*\n/);
-        parts.forEach((part, p) => {
-          for (const text of part.split("\n").map((l) => l.trim()).filter(Boolean)) {
-            lines.push({ text, x0: 0, y0: lines.length * 20, x1: 0, y1: lines.length * 20 + 16, paragraph: p });
-          }
-        });
-      }
-      return { lines, confidence: Math.round(data.confidence || 0) };
-    },
-    terminate() {
-      workerPromise?.then((worker) => worker.terminate()).catch(() => {}); // Rejected: it never started.
-    },
+    terminate: () => pool.close(),
   };
 }
 
@@ -347,11 +438,16 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
   // A PDF that only has selectable text never downloads the engine.
   const session = createOcrSession(languages, (progress) => onProgress?.({ stage: "loading", progress }), signal);
   const results: OcrFileResult[] = [];
+  const pictures = !files.some(isPdfFile);
+  let done = 0;
+  let over = false;
   try {
-    for (let f = 0; f < files.length; f++) {
-      const file = files[f];
+    // The pages of a PDF are read side by side already.
+    await inLanes(files.length, () => (pictures ? session.lanes : 1), async (number) => {
+      if (signal?.aborted) throw new OcrCancelled();
+      const file = files[number - 1];
       const report = (page: number, pageCount: number, progress: number) =>
-        onProgress?.({ stage: "reading", fileIndex: f, fileCount: files.length, page, pageCount, progress });
+        !over && onProgress?.({ stage: "reading", fileIndex: Math.min(done, files.length - 1), fileCount: files.length, page, pageCount, progress });
 
       if (isPdfFile(file)) {
         const [{ readPdfPages }, { writePageTexts }] = await Promise.all([import("@/lib/pdf/layout/read-pages"), import("@/lib/pdf/layout/text-writer")]);
@@ -361,7 +457,7 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
           { images: "none" }
         );
         const texts = writePageTexts(pages);
-        results.push({
+        results[number - 1] = {
           name: file.name,
           pages: pages.map((page, i) => ({
             page: page.number,
@@ -369,21 +465,23 @@ export async function extractText(files: File[], opts: OcrOptions): Promise<OcrF
             source: !page.ocr ? "text-layer" : page.layout.content.glyphs.length ? "mixed" : "ocr",
             confidence: page.confidence,
           })),
-        });
+        };
       } else {
         report(1, 1, 0);
         const canvas = await imageFileToCanvas(file);
         const { text, confidence } = await session.readText(canvas);
         canvas.width = canvas.height = 0;
         report(1, 1, 1);
-        results.push({ name: file.name, pages: [{ page: 1, text, source: "ocr", confidence }] });
+        results[number - 1] = { name: file.name, pages: [{ page: 1, text, source: "ocr", confidence }] };
       }
-      if (signal?.aborted) throw new OcrCancelled();
-    }
+      done++;
+    });
+    if (signal?.aborted) throw new OcrCancelled();
     return results;
   } catch (error: unknown) {
     throw signal?.aborted ? new OcrCancelled() : error;
   } finally {
+    over = true;
     session.terminate();
   }
 }

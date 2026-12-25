@@ -63,18 +63,25 @@ function grainOf(gray: Uint8Array, width: number, height: number): number {
 /** A light blur, enough to calm the grain without closing small letters. */
 function soften(gray: Uint8Array, width: number, height: number): Uint8Array {
   const [middle, near, far] = [0.445, 0.24, 0.0375];
-  const pass = (from: Uint8Array, step: number, length: number, lines: number, next: number) => {
-    const to = new Uint8Array(from.length);
-    for (let line = 0; line < lines; line++) {
-      const start = line * next;
-      for (let i = 0; i < length; i++) {
-        const at = (k: number) => from[start + Math.min(length - 1, Math.max(0, k)) * step];
-        to[start + i * step] = middle * at(i) + near * (at(i - 1) + at(i + 1)) + far * (at(i - 2) + at(i + 2)) + 0.5;
-      }
+  const across = new Uint8Array(gray.length);
+  for (let y = 0; y < height; y++) {
+    const start = y * width;
+    const end = start + width - 1;
+    for (let at = start; at <= end; at++) {
+      const [l1, l2, r1, r2] = at > start + 1 && at < end - 1 ? [at - 1, at - 2, at + 1, at + 2] : [Math.max(start, at - 1), Math.max(start, at - 2), Math.min(end, at + 1), Math.min(end, at + 2)];
+      across[at] = middle * gray[at] + near * (gray[l1] + gray[r1]) + far * (gray[l2] + gray[r2]) + 0.5;
     }
-    return to;
-  };
-  return pass(pass(gray, 1, width, height, width), width, height, width, 1);
+  }
+  // Row by row here too: going down the columns takes several times as long.
+  const out = new Uint8Array(gray.length);
+  for (let y = 0; y < height; y++) {
+    const [u1, u2] = [Math.max(0, y - 1) * width, Math.max(0, y - 2) * width];
+    const [d1, d2] = [Math.min(height - 1, y + 1) * width, Math.min(height - 1, y + 2) * width];
+    for (let x = 0, at = y * width; x < width; x++, at++) {
+      out[at] = middle * across[at] + near * (across[u1 + x] + across[d1 + x]) + far * (across[u2 + x] + across[d2 + x]) + 0.5;
+    }
+  }
+  return out;
 }
 
 /** A cleaned copy of the page, or null when the page is clean enough to be read as it is. On a `grainy` page the engine takes minutes and finds nothing. */
@@ -91,15 +98,23 @@ export function cleanPage(canvas: HTMLCanvasElement): { clean: HTMLCanvasElement
   const grainy = grainOf(gray, width, height) >= 8;
 
   const flat = new Uint8Array(gray.length);
+  const lefts = new Uint16Array(width);
+  const shares = new Float64Array(width);
+  const squares = new Uint16Array(width);
+  for (let x = 0; x < width; x++) {
+    const u = Math.min(across - 1, Math.max(0, (x + 0.5) / size - 0.5));
+    lefts[x] = Math.floor(u);
+    shares[x] = u - lefts[x];
+    squares[x] = Math.floor(x / size);
+  }
   for (let y = 0; y < height; y++) {
     const v = Math.min(down - 1, Math.max(0, (y + 0.5) / size - 0.5));
     const [top, low] = [Math.floor(v) * across, Math.min(down - 1, Math.floor(v) + 1) * across];
     const fy = v - Math.floor(v);
     for (let x = 0; x < width; x++) {
-      const u = Math.min(across - 1, Math.max(0, (x + 0.5) / size - 0.5));
-      const left = Math.floor(u);
-      const right = Math.min(across - 1, left + 1);
-      const fx = u - left;
+      const left = lefts[x];
+      const right = left + 1 < across ? left + 1 : left;
+      const fx = shares[x];
       const ground = (paper[top + left] * (1 - fx) + paper[top + right] * fx) * (1 - fy) + (paper[low + left] * (1 - fx) + paper[low + right] * fx) * fy;
       flat[y * width + x] = Math.min(255, (gray[y * width + x] / Math.max(20, ground)) * PAPER);
     }
@@ -111,7 +126,10 @@ export function cleanPage(canvas: HTMLCanvasElement): { clean: HTMLCanvasElement
   const faded = ink > 180 && ink < PAPER - 12;
   // Pictures are left alone: cleaning would only turn them into a mass of false letters.
   const inked = new Uint32Array(paper.length);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (gray[y * width + x] < PAPER - 30) inked[Math.floor(y / size) * across + Math.floor(x / size)]++;
+  for (let y = 0, at = 0; y < height; y++) {
+    const row = Math.floor(y / size) * across;
+    for (let x = 0; x < width; x++, at++) if (gray[at] < PAPER - 30) inked[row + squares[x]]++;
+  }
   const mostlyPaper = inked.reduce((sum, count) => sum + count, 0) < gray.length * 0.5;
   const plain = paper.filter((_, i) => inked[i] < size * size * 0.35);
   const brightest = [...paper].sort((a, b) => a - b)[Math.floor(paper.length * 0.95)];

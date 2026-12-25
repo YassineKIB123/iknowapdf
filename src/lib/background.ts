@@ -55,6 +55,18 @@ export function canvasBlob(canvas: AnyCanvas, type: string, quality?: number): P
   });
 }
 
+/** Runs `work` for 1 to `count`, at most `lanes()` at the same time. The first error stops it. */
+export async function inLanes(count: number, lanes: () => number, work: (number: number) => Promise<void>): Promise<void> {
+  const running = new Set<Promise<void>>();
+  for (let number = 1; number <= count; number++) {
+    const job: Promise<void> = work(number).finally(() => running.delete(job));
+    job.catch(() => {}); // Waited for below; the others must not complain after an error.
+    running.add(job);
+    while (running.size >= Math.max(1, lanes())) await Promise.race(running);
+  }
+  await Promise.all(running);
+}
+
 /** Lets the browser draw and react before the work goes on. */
 export function nextTask(): Promise<void> {
   return new Promise((resolve) => {

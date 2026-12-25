@@ -4,7 +4,8 @@
  */
 import { degrees } from "pdf-lib";
 import type { PDFDocument, PDFPage } from "pdf-lib";
-import { createOcrSession, OcrCancelled, toOcrCanvas, type OcrLanguage, type OcrLine } from "@/lib/ocr/ocr";
+import { inLanes } from "@/lib/background";
+import { createOcrSession, OcrCancelled, toOcrCanvas, untilAborted, type OcrLanguage, type OcrLine } from "@/lib/ocr/ocr";
 import { BLANK_WIDTH, BlankFont } from "./blank-font";
 import { IDENTITY } from "./content-stream";
 import { readPageSource, type SourceStream } from "./editor/page-source";
@@ -229,9 +230,11 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
   const pdfjs = await loadPdfJs();
   const pdf = await pdfjs.getDocument({ data: bytes.slice(), ...PDFJS_DOC_OPTIONS }).promise;
   const pageCount: number = pdf.numPages;
-  let current = 0;
+  let done = 0;
+  let over = false;
+  const report = (loading?: number) => !over && onProgress?.({ page: Math.min(done + 1, pageCount), pageCount, loading });
   // A file that is all text never downloads the engine.
-  const session = createOcrSession(languages, (loading) => onProgress?.({ page: current, pageCount, loading }), signal);
+  const session = createOcrSession(languages, report, signal);
   const font = new BlankFont(doc);
   const result: OcrPdfResult = { read: [], hadText: [], nothingFound: [], turned: [], confidence: 0, text: "" };
   const texts: string[] = [];
@@ -251,13 +254,13 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
     return { canvas, scale };
   }
 
-  async function read(canvas: HTMLCanvasElement, scale: number, turn: Turn, part?: { x: number; y: number; width: number; height: number }): Promise<Reading> {
+  async function read(canvas: HTMLCanvasElement, scale: number, turn: Turn, part?: { x: number; y: number; width: number; height: number }, quick = false): Promise<Reading> {
     const turned = turnedCanvas(canvas, turn, part);
     const input = toOcrCanvas(turned, turned.width, turned.height);
     const share = input.width / turned.width;
     turned.width = turned.height = 0;
     try {
-      return { ...(await session.readLines(input)), scale: scale * share, turn };
+      return { ...(await session.readLines(input, quick)), scale: scale * share, turn };
     } finally {
       input.width = input.height = 0;
     }
@@ -271,15 +274,13 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
       const { turns, sure } = mayTurn ? likelyTurns(canvas) : { turns: [0 as Turn], sure: true };
       const value = (r: Reading) => r.confidence * Math.min(200, amount(r));
       const part = busiestPart(canvas);
-      const tryOut = async (among: Turn[]) => {
-        let best: Reading | null = null;
-        for (const turn of among) {
-          const sample = await read(canvas, scale, turn, part);
-          if (!best || value(sample) > value(best)) best = sample;
-          if (sample.confidence >= 80 && amount(sample) >= 40) break;
-        }
-        return best!.turn;
+      /** The first direction that reads well, or else the best one. The likeliest goes first, the others follow together. */
+      const firstGood = async (among: Turn[], look: (turn: Turn) => Promise<Reading>, good: (r: Reading) => boolean) => {
+        const seen = [await look(among[0])];
+        if (!good(seen[0])) seen.push(...(await Promise.all(among.slice(1).map(look))));
+        return seen.find(good) ?? seen.reduce((best, r) => (value(r) > value(best) ? r : best));
       };
+      const tryOut = async (among: Turn[]) => (await firstGood(among, (turn) => read(canvas, scale, turn, part, true), (r) => r.confidence >= 80 && amount(r) >= 40)).turn;
       if (photo) {
         // Mostly a photo. A quick look at a small copy tells whether there is anything to read in it.
         const small = document.createElement("canvas");
@@ -287,15 +288,10 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
         small.width = Math.round(canvas.width * share);
         small.height = Math.round(canvas.height * share);
         small.getContext("2d")?.drawImage(canvas, 0, 0, small.width, small.height);
-        let look: Reading | null = null;
-        for (const turn of turns) {
-          const seen = await read(small, scale * share, turn);
-          if (!look || value(seen) > value(look)) look = seen;
-          if (isGood(seen)) break;
-        }
+        const look = await firstGood(turns, (turn) => read(small, scale * share, turn, undefined, true), isGood);
         small.width = small.height = 0;
-        if (look!.confidence < 45 || amount(look!) < 8) return { ...look!, confidence: 0, photo };
-        return { ...(await read(canvas, scale, look!.turn)), photo };
+        if (look.confidence < 45 || amount(look) < 8) return { ...look, confidence: 0, photo };
+        return { ...(await read(canvas, scale, look.turn)), photo };
       }
       const first = turns.includes(lastTurn) && (lastTurn || turns[0] === 0) ? lastTurn : await tryOut(turns.slice(0, 2));
       let best = await read(canvas, scale, first);
@@ -312,7 +308,8 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
     }
   }
 
-  async function readPage(number: number) {
+  /** Reads a page. What it returns writes the words into the file. */
+  async function readPage(number: number): Promise<() => void> {
     const page: any = await pdf.getPage(number);
     try {
       const list = await page.getOperatorList();
@@ -330,17 +327,15 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
       const known = textOf(content);
       const open = unread(content, known);
       if (!open) {
-        (letters(known.map((g) => g.text).join("")) ? result.hadText : result.nothingFound).push(number);
-        return;
+        const same = letters(known.map((g) => g.text).join("")) ? result.hadText : result.nothingFound;
+        return () => void same.push(number);
       }
 
       const sharpness = Math.max(0, ...content.pictures.map((p) => (p.pixels && p.width > content.width * 0.4 ? p.pixels[0] / p.width : 0)));
       const best = await readScan(page, sharpness, letters(known.map((g) => g.text).join("")) < 80);
       const readable = best.confidence >= (best.photo ? 60 : 35) && amount(best) >= 3;
-      if (!readable) {
-        result.nothingFound.push(number);
-        return;
-      }
+      if (!readable) return () => void result.nothingFound.push(number);
+      if (isGood(best)) lastTurn = best.turn;
 
       const target = doc.getPage(number - 1);
       const own = target.getRotation().angle;
@@ -349,39 +344,46 @@ export async function ocrPdf(data: Uint8Array, fileName: string, { languages, ag
       const place = best.turn ? unread(turned, there) ?? (() => true) : open;
       const wanted = (x: number, y: number, x0: number, x1: number, size: number) =>
         place(x, y) && !there.some((g) => (g.x0 + g.x1) / 2 > x0 && (g.x0 + g.x1) / 2 < x1 && Math.abs(g.y - (y + size * 0.3)) < size * 0.6);
-      if (again) removeHiddenText(doc, target);
-      target.setRotation(degrees((((own + best.turn) % 360) + 360) % 360));
-      let text = "";
-      writeOver(doc, target, font.ref, (name) => {
-        const written = writeLines(font, name, best, turned.height, wanted);
-        text = written.text;
-        return written.operators;
-      });
-      if (!text) {
-        target.setRotation(degrees(own));
-        result.hadText.push(number);
-        return;
-      }
-      if (best.turn && upright && isGood(best)) result.turned.push(number);
-      else if (best.turn) target.setRotation(degrees(own));
-      if (isGood(best)) lastTurn = best.turn;
-      result.read.push(number);
-      certainty += best.confidence;
-      texts.push(text);
+      return () => {
+        if (again) removeHiddenText(doc, target);
+        target.setRotation(degrees((((own + best.turn) % 360) + 360) % 360));
+        let text = "";
+        writeOver(doc, target, font.ref, (name) => {
+          const written = writeLines(font, name, best, turned.height, wanted);
+          text = written.text;
+          return written.operators;
+        });
+        if (!text) {
+          target.setRotation(degrees(own));
+          result.hadText.push(number);
+          return;
+        }
+        if (best.turn && upright && isGood(best)) result.turned.push(number);
+        else if (best.turn) target.setRotation(degrees(own));
+        result.read.push(number);
+        certainty += best.confidence;
+        texts.push(text);
+      };
     } finally {
       page.cleanup();
     }
   }
 
   try {
-    for (current = 1; current <= pageCount; current++) {
-      if (signal?.aborted) throw new OcrCancelled();
-      onProgress?.({ page: current, pageCount });
-      await readPage(current);
-    }
+    report();
+    const write: (() => void)[] = [];
+    const pages = inLanes(pageCount, () => session.lanes, async (number) => {
+      if (over) return;
+      write[number - 1] = await readPage(number);
+      done++;
+      report();
+    });
+    await untilAborted(pages, signal);
+    write.forEach((page) => page());
   } catch (error: unknown) {
     throw signal?.aborted ? new OcrCancelled() : error;
   } finally {
+    over = true;
     session.terminate();
     void pdf.destroy();
   }
