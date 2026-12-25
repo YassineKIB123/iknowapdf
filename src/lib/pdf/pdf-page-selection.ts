@@ -41,8 +41,10 @@ function restoreFieldGroups(doc: PDFDocument, sources: PageSource[]) {
   const kept = new Set<PDFField>();
   const outputPages = doc.getPages();
   let position = 0;
+  const known = new Map<PDFDocument, Map<PDFDict, PDFField>>();
   for (const source of sources) {
-    const originals = widgetOwners(source.doc);
+    const originals = known.get(source.doc) ?? widgetOwners(source.doc);
+    known.set(source.doc, originals);
     for (const index of source.indices) {
       const sourceWidgets = pageWidgets(source.doc, source.doc.getPage(index));
       const resultWidgets = pageWidgets(doc, outputPages[position++]);
@@ -85,10 +87,12 @@ function addNavigation(output: PDFDocument, sources: PageSource[], fileBookmarks
 export async function selectPdfPages(sources: PageSource[], fileBookmarks?: boolean): Promise<Uint8Array> {
   if (sources.every(({ doc }) => !doc.catalog.getAcroForm())) {
     const output = await PDFDocument.create();
-    for (const { doc, indices } of sources) {
-      const pages = await output.copyPages(doc, indices);
-      pages.forEach((page) => output.addPage(page));
-    }
+    // All pages of a file in one go: each further call would store its fonts and pictures again.
+    const wanted = new Map<PDFDocument, number[]>();
+    for (const { doc, indices } of sources) wanted.set(doc, [...(wanted.get(doc) ?? []), ...indices]);
+    const copies = new Map<PDFDocument, PDFPage[]>();
+    for (const [doc, indices] of wanted) copies.set(doc, await output.copyPages(doc, indices));
+    for (const { doc, indices } of sources) copies.get(doc)!.splice(0, indices.length).forEach((page) => output.addPage(page));
     addNavigation(output, sources, fileBookmarks);
     const saved = await output.save({ useObjectStreams: true });
     // Copied links drag their old target pages along as hidden leftovers; qpdf drops them.
@@ -98,9 +102,15 @@ export async function selectPdfPages(sources: PageSource[], fileBookmarks?: bool
 
   const additionalFiles = new Map<string, Uint8Array>();
   const args = ["/in.pdf", "--pages"];
-  sources.forEach(({ bytes, indices }, index) => {
-    const input = index === 0 ? "." : `/in-${index}.pdf`;
-    if (index > 0) additionalFiles.set(input, bytes);
+  const inputs = new Map<PDFDocument, string>([[sources[0].doc, "."]]);
+  sources.forEach(({ doc, bytes, indices }, index) => {
+    // A file can come back later: its pages may be mixed with those of another one.
+    let input = inputs.get(doc);
+    if (!input) {
+      input = `/in-${index}.pdf`;
+      inputs.set(doc, input);
+      additionalFiles.set(input, bytes);
+    }
     args.push(input, indices.map((page) => page + 1).join(","));
   });
   const selected = await runQpdf([...args, "--", "/out.pdf"], sources[0].bytes, additionalFiles);

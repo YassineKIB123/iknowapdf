@@ -10,6 +10,8 @@ export interface PlacedMark {
   id: string;
   page: number;
   picture: PlacedPicture;
+  /** What the picture says, for text that can still be changed. */
+  text?: string;
   x: number;
   y: number;
   width: number;

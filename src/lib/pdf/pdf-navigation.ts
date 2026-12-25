@@ -87,16 +87,24 @@ interface Bookmark {
 export function rebuildNavigation(output: PDFDocument, sources: NavigationSource[], fileBookmarks?: boolean) {
   const pages = output.getPages();
   const roots: Bookmark[][] = [];
+  // Where the pages of each file ended up. A file can come back later, after pages of another one.
+  const places = new Map<PDFDocument, Map<number, number>>();
   let offset = 0;
+  for (const { doc, indices } of sources) {
+    const known = places.get(doc) ?? new Map<number, number>();
+    places.set(doc, known);
+    indices.forEach((index, i) => {
+      if (!known.has(index)) known.set(index, offset + i);
+    });
+    offset += indices.length;
+  }
 
+  offset = 0;
+  const outlined = new Set<PDFDocument>();
   for (const { doc, indices } of sources) {
     const targetOf = makeResolver(doc);
-    const position = new Map<number, number>();
-    indices.forEach((index, i) => {
-      if (!position.has(index)) position.set(index, offset + i);
-    });
     const destination = (target: Target): PDFArray | undefined => {
-      const at = position.get(target.pageIndex);
+      const at = places.get(doc)!.get(target.pageIndex);
       return at === undefined ? undefined : output.context.obj([pages[at].ref, ...target.view.map((v) => v.clone(output.context))]) as PDFArray;
     };
 
@@ -140,7 +148,8 @@ export function rebuildNavigation(output: PDFDocument, sources: NavigationSource
       }
       return list;
     };
-    const outlines = doc.catalog.lookup(key("Outlines"));
+    const outlines = outlined.has(doc) ? undefined : doc.catalog.lookup(key("Outlines"));
+    outlined.add(doc);
     roots.push(outlines instanceof PDFDict ? readLevel(outlines.lookup(key("First")), 0) : []);
     offset += indices.length;
   }
