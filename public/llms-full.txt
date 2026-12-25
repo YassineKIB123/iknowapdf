@@ -40,25 +40,28 @@ All tools: https://iknowapdf.lol/pdf-tools
 - **Lossless / High Quality:** drops metadata, thumbnails and duplicate fonts or pictures, and re-saves with compressed object streams. Text, vectors and pictures are unchanged.
 - **Recommended:** the same, and scales pictures above about 150 DPI down to 150 DPI (JPEG quality 0.72). Text, links and form fields are kept.
 - **Extreme:** the same with about 100 DPI and JPEG quality 0.5, for the smallest output.
+- **Custom:** the user's own picture quality and resolution (72 to 300 dpi), or a largest file size in KB or MB. An option removes the colors.
+- Several files at once, with a before and after view of the pages.
 - The tool returns the smaller of the original and the result, so output is never larger than the input.
 - **Size targets:** pages such as https://iknowapdf.lol/compress-pdf-under-100kb, https://iknowapdf.lol/compress-pdf-under-200kb, https://iknowapdf.lol/compress-pdf-under-500kb, https://iknowapdf.lol/compress-pdf-under-1mb and https://iknowapdf.lol/compress-pdf-under-2mb lower the picture quality step by step (200 to 50 DPI) and keep the best result that fits. Pages are turned into pictures only as a last resort, and the tool says so. Very long documents may still exceed small targets.
 - Related: https://iknowapdf.lol/compress-pdf-lossless-quality, https://iknowapdf.lol/compress-pdf-for-email
 
 ### Merge PDF — https://iknowapdf.lol/tools/merge-pdf
-- Combines two or more PDFs in a user-chosen file order. Bookmarks (grouped by file name), internal links and fillable form fields are kept.
+- Combines PDFs and pictures (JPG, PNG, WebP, HEIC) in a user-chosen order. For each PDF the user can take all pages or a range such as 1-3, 8. Bookmarks, internal links and fillable form fields are kept.
+- Options: a bookmark for each file, and blank pages so each file starts on a new sheet in double-sided printing.
 
 ### Split PDF — https://iknowapdf.lol/tools/split-pdf
-- Extracts page ranges or splits a document into separate files. Pages are copied without re-encoding; bookmarks, links and form fields on those pages are kept.
+- Extracts page ranges or splits a document into separate files: by range, every few pages, by bookmark, or so that each part stays under a file size. Pages are copied without re-encoding; bookmarks, links and form fields on those pages are kept.
 
 ### Rotate PDF — https://iknowapdf.lol/tools/rotate-pdf
 - Rotates pages by 90°, 180° or 270°.
 
 ### Organize PDF — https://iknowapdf.lol/tools/organize-pdf
-- Reorder pages by dragging thumbnails (or arrow buttons on phones), delete pages, and extract selected pages into a new PDF.
+- Reorder pages by dragging thumbnails (or arrow buttons on phones), rotate, duplicate and delete pages, add blank pages, pages from other PDFs or pictures, and extract selected pages into a new PDF.
 - Pages are copied as they are (text stays selectable). Bookmarks, links and form fields on the remaining pages are kept.
 
 ### Sign PDF — https://iknowapdf.lol/tools/sign-pdf
-- Drawn, typed or uploaded signatures, initials, dates and stamps, placed anywhere on any page. The rest of the page stays selectable text.
+- Drawn, typed or uploaded signatures, initials, text, dates and check marks, placed anywhere on any page, or at the same spot of every page. The rest of the page stays selectable text.
 - A saved signature is stored in the browser's localStorage on that device.
 - Optional signing record page listing the file name, page count, UTC time, signatures placed, and the SHA-256 hash of the original file (computed with Web Crypto). The hash of the signed file is shown on screen after saving.
 - This is a simple electronic signature with an integrity record, **not** a certificate-based (PKI / PAdES) digital signature. Legal validity depends on jurisdiction and document type.
@@ -72,18 +75,19 @@ All tools: https://iknowapdf.lol/pdf-tools
 - Output is image-based (no text layer). To make the scan searchable, run it through OCR PDF: https://iknowapdf.lol/tools/ocr-pdf. To get only the text, use Image to Text (OCR): https://iknowapdf.lol/tools/image-to-text
 
 ### Convert — https://iknowapdf.lol/tools/convert
-- PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and text; Word, Excel, PowerPoint, images, Markdown, CSV and text to PDF.
+- PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx), CSV and text; Word, Excel, PowerPoint, images, Markdown, CSV and text to PDF.
+- Several files can be converted at once, saved one by one or as a ZIP, or put together into one PDF.
 - Dedicated pages: https://iknowapdf.lol/pdf-to-word, https://iknowapdf.lol/word-to-pdf, https://iknowapdf.lol/pdf-to-excel, https://iknowapdf.lol/excel-to-pdf, https://iknowapdf.lol/pdf-to-powerpoint, https://iknowapdf.lol/powerpoint-to-pdf, https://iknowapdf.lol/pdf-to-text, https://iknowapdf.lol/text-to-pdf
 - Conversions from PDF rebuild paragraphs, tables, columns and pictures as editable content. Scanned pages are read with OCR in the browser. Complex layouts may not convert exactly. The "Flattened PDF" option makes form fields part of the page; it is not a PDF/A converter.
 
 ### Images to PDF — https://iknowapdf.lol/tools/images-to-pdf
-- Combines JPG, PNG, WebP, HEIC, AVIF, GIF, BMP and SVG pictures into one PDF, on A4 pages or pages the size of the picture. JPG files go in without re-encoding. Pages: https://iknowapdf.lol/jpg-to-pdf, https://iknowapdf.lol/png-to-pdf, https://iknowapdf.lol/jpg-to-pdf-under-100kb, https://iknowapdf.lol/jpg-to-pdf-under-200kb
+- Combines JPG, PNG, WebP, HEIC, AVIF, GIF, BMP and SVG pictures into one PDF, or into one PDF per picture, on A4 or US Letter pages or pages the size of the picture. Pictures can be reordered and rotated. JPG files go in without re-encoding. Pages: https://iknowapdf.lol/jpg-to-pdf, https://iknowapdf.lol/png-to-pdf, https://iknowapdf.lol/jpg-to-pdf-under-100kb, https://iknowapdf.lol/jpg-to-pdf-under-200kb
 
 ### PDF to Images — https://iknowapdf.lol/tools/pdf-to-images
-- Exports PDF pages as PNG or JPG images. Pages: https://iknowapdf.lol/pdf-to-jpg, https://iknowapdf.lol/pdf-to-png
+- Exports PDF pages as PNG or JPG images at 72, 150 or 300 dpi. All pages or a range, from one or several PDFs, saved one by one or as a ZIP. Pages: https://iknowapdf.lol/pdf-to-jpg, https://iknowapdf.lol/pdf-to-png
 
 ### Watermark PDF — https://iknowapdf.lol/tools/watermark-pdf
-- Adds custom text (e.g. CONFIDENTIAL, DRAFT) across pages with adjustable color and opacity, and page numbers.
+- Adds a text (e.g. CONFIDENTIAL, DRAFT) or a picture such as a logo: nine places or tiled over the page, any angle, size, color and opacity, over or behind the page, on all or some pages. Also adds page numbers. Several PDFs at once.
 
 ### Sanitize PDF — https://iknowapdf.lol/tools/sanitize-pdf
 - Clears document-level metadata (title, author, subject, keywords, creator, producer) and removes the catalog XMP metadata stream and /PieceInfo.
@@ -105,7 +109,7 @@ All tools: https://iknowapdf.lol/pdf-tools
 
 ### OCR PDF — https://iknowapdf.lol/tools/ocr-pdf
 - Makes scanned PDFs searchable: words are recognized with Tesseract in the browser and placed behind the page as invisible text. The pages look the same. Same ten languages as Image to Text, up to three at once.
-- Pages that already have text are left alone. Earlier OCR text can be replaced. Accuracy depends on the scan: 200 DPI or more and straight pages work best; numbers and names should be checked.
+- Pages that already have text are left alone. Earlier OCR text can be replaced. Shadows, faded print and grain are cleaned up for the reading only. Accuracy depends on the scan: 200 DPI or more and straight pages work best; numbers and names should be checked.
 
 ### Protect PDF — https://iknowapdf.lol/tools/protect-pdf
 - Adds a password to open the file (256-bit AES, qpdf compiled to WebAssembly), or blocks printing, copying and editing without an open password. Pages, links, bookmarks and form fields stay the same. The password is never sent or stored; a forgotten one can't be recovered.

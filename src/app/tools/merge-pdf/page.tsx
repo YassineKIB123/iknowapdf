@@ -128,7 +128,34 @@ export default function MergePdfPage() {
     <ToolLayout
       toolId="merge"
       title="Merge PDF Documents Online"
-      description="Combine multiple PDF files into a single organized document in seconds. Reorder files freely with 100% client-side browser privacy and zero server uploads."
+      description="Combine PDFs and pictures into one document. Put the files in order, choose the pages you need from each one, and save. Nothing is uploaded."
+      faqs={[
+        {
+          question: "How do I merge PDF files?",
+          answer:
+            "Add your files, put them in order with the arrows or sort them by name, and click the merge button. The new PDF starts with the first file of the list.",
+        },
+        {
+          question: "Can I take only some pages of a file?",
+          answer:
+            "Yes. Type the pages next to the file name, for example 1-3, 8. Leave the field empty to take all of them.",
+        },
+        {
+          question: "Can I merge pictures with PDFs?",
+          answer:
+            "Yes. Add JPG, PNG, WebP or HEIC pictures together with your PDFs. Each picture becomes a page.",
+        },
+        {
+          question: "Are bookmarks, links and form fields kept?",
+          answer:
+            "Yes. The bookmarks of every file are kept, and links and fillable fields still work. You can also add a bookmark for each file, so readers can jump from one to the next.",
+        },
+        {
+          question: "How many files can I merge?",
+          answer:
+            "There is no fixed limit. Your files stay on your device, so only its memory counts. Very large files may need a computer instead of a phone.",
+        },
+      ]}
     >
       <div className="space-y-6">
         <FileDropzone

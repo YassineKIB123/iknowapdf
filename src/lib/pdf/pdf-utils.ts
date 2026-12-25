@@ -40,8 +40,9 @@ export async function loadPdfJs(): Promise<any> {
   }
 
   _pdfJsPromise = new Promise((resolve, reject) => {
-    const CDN_SCRIPT = "/pdfjs/pdf.min.js";
-    const CDN_WORKER = "/pdfjs/pdf.worker.min.js";
+    // Raise the number when a file in public/pdfjs changes, here and in public/sw.js: browsers keep both for a week.
+    const CDN_SCRIPT = "/pdfjs/pdf.min.js?v=2";
+    const CDN_WORKER = "/pdfjs/pdf.worker.min.js?v=2";
 
     const existing = document.querySelector(`script[src="${CDN_SCRIPT}"]`);
     if (existing) {

@@ -175,7 +175,34 @@ export default function CompressPdfPage({ targetKb: presetKb }: CompressPdfPageP
     <ToolLayout
       toolId="compress"
       title="Compress PDF"
-      description="Reduce PDF file size while maintaining document fidelity. All compression runs 100% inside your browser."
+      description="Make PDFs smaller and compare the pages before and after. Several files at once, with your own quality or file size if you want. Everything runs in your browser."
+      faqs={[
+        {
+          question: "Which compression level should I pick?",
+          answer:
+            "Recommended suits most files: it scales pictures to about 150 dpi and leaves text sharp. Extreme makes the file as small as possible for email or upload forms. Lossless changes no picture at all and only packs the file better.",
+        },
+        {
+          question: "Can I get my PDF under a certain size?",
+          answer:
+            "Yes. Choose Custom, then File size, and type the limit in KB or MB. The tool lowers the picture quality step by step and keeps the best result that fits. If a file can't get that small, it tells you.",
+        },
+        {
+          question: "Can I see what I lose before I download?",
+          answer:
+            "Yes. Open the before and after view and drag the line across the page. You see the original on one side and the compressed page on the other.",
+        },
+        {
+          question: "Can I compress several PDFs at once?",
+          answer:
+            "Yes. Add all of them. Each file gets its own result with the size before and after, and you can save them one by one or together as a ZIP.",
+        },
+        {
+          question: "Why does my PDF hardly get smaller?",
+          answer:
+            "Most of the size of a PDF is pictures. A file with only text, or one that was compressed before, has little left to save. The tool never gives you a file that is bigger than the original.",
+        },
+      ]}
     >
       <div className="space-y-6">
         {presetKb && (

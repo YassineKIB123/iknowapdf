@@ -331,6 +331,11 @@ export default function SplitPdfPage() {
             "Yes. Use the 'Odd Pages' or 'Even Pages' quick preset buttons to automatically select alternating pages, which is ideal for fixing single-sided duplex scans.",
         },
         {
+          question: "Can I split a PDF by bookmarks or by file size?",
+          answer:
+            "Yes. If the PDF has bookmarks, you can save every chapter as its own file, named after the bookmark. You can also set a largest size, such as 5 MB for an email, and get as many parts as needed.",
+        },
+        {
           question: "Is my original PDF file modified when I split it?",
           answer:
             "No. Your original file on your computer or phone remains untouched. Our tool generates a brand-new, watermark-free PDF containing only your selected pages.",

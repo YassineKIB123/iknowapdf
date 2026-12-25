@@ -12,18 +12,18 @@ iKnowAPDF is an independent web app built and maintained by Yassine K. It offers
 
 ## Tools
 - All tools hub: https://iknowapdf.lol/pdf-tools
-- Compress PDF: https://iknowapdf.lol/tools/compress-pdf (Lossless / High Quality, Recommended and Extreme presets; Recommended and Extreme make pictures smaller and keep text, links and forms)
-- Merge PDF: https://iknowapdf.lol/tools/merge-pdf (combine files in a chosen order; keeps bookmarks, links and form fields)
-- Split PDF: https://iknowapdf.lol/tools/split-pdf (extract page ranges or split into separate files)
+- Compress PDF: https://iknowapdf.lol/tools/compress-pdf (Lossless, Recommended and Extreme presets, or your own quality, resolution or file size; several files at once; before and after view; text, links and forms are kept)
+- Merge PDF: https://iknowapdf.lol/tools/merge-pdf (combine PDFs and pictures in a chosen order, all pages or a page range of each file; keeps bookmarks, links and form fields)
+- Split PDF: https://iknowapdf.lol/tools/split-pdf (extract page ranges, or split into separate files by range, page count, bookmark or file size)
 - Rotate PDF: https://iknowapdf.lol/tools/rotate-pdf
-- Organize PDF: https://iknowapdf.lol/tools/organize-pdf (reorder pages by dragging, delete pages, extract selected pages into a new PDF)
-- Sign PDF: https://iknowapdf.lol/tools/sign-pdf (drawn, typed or uploaded signatures, dates, optional signing record page with the SHA-256 hash of the original file; not a certificate-based digital signature)
+- Organize PDF: https://iknowapdf.lol/tools/organize-pdf (reorder pages by dragging, rotate, duplicate and delete pages, add blank pages or pages from other files, extract selected pages into a new PDF)
+- Sign PDF: https://iknowapdf.lol/tools/sign-pdf (drawn, typed or uploaded signatures, initials, text, dates and check marks, on one page or all pages, optional signing record page with the SHA-256 hash of the original file; not a certificate-based digital signature)
 - Edit PDF: https://iknowapdf.lol/tools/edit-pdf (edit existing text, add text, shapes, images, whiteout; removed text is taken out of the page, the rest stays selectable)
 - Scan to PDF: https://iknowapdf.lol/tools/scan (camera or photo capture, crop, perspective correction, filters; to make a scan searchable use OCR PDF)
-- Convert: https://iknowapdf.lol/tools/convert (PDF to/from Word, Excel, PowerPoint, text; scanned pages are read with OCR)
-- Images to PDF: https://iknowapdf.lol/tools/images-to-pdf (JPG, PNG, WebP, HEIC and more; JPG files go in unchanged)
-- PDF to Images: https://iknowapdf.lol/tools/pdf-to-images
-- Watermark PDF: https://iknowapdf.lol/tools/watermark-pdf
+- Convert: https://iknowapdf.lol/tools/convert (PDF to/from Word, Excel, PowerPoint, CSV, text; several files at once; scanned pages are read with OCR)
+- Images to PDF: https://iknowapdf.lol/tools/images-to-pdf (JPG, PNG, WebP, HEIC and more; A4, US Letter or picture-size pages; JPG files go in unchanged)
+- PDF to Images: https://iknowapdf.lol/tools/pdf-to-images (PNG or JPG at 72, 150 or 300 dpi, all or some pages, several PDFs at once)
+- Watermark PDF: https://iknowapdf.lol/tools/watermark-pdf (text or logo, nine places or tiled, over or behind the page, page numbers, several PDFs at once)
 - Sanitize PDF: https://iknowapdf.lol/tools/sanitize-pdf (clears document metadata and XMP, rebuilds the file without old revisions, optional form flattening)
 - Compress Image: https://iknowapdf.lol/tools/compress-image
 - Unlock PDF: https://iknowapdf.lol/tools/unlock-pdf (removes a PDF password the user knows, or print/copy/edit restrictions, with qpdf compiled to WebAssembly; does not crack unknown passwords)
