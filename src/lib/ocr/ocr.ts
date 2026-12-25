@@ -5,6 +5,7 @@
  * caches the language data in IndexedDB after the first download.
  */
 import { decodeHeic, isHeicFile } from "@/lib/image/heic";
+import { correctArabicNumbers } from "./arabic-numbers";
 
 const TESS_BASE = "/tesseract/7.0.0";
 const LANG_BASE = "/tesseract/lang/4.0.0_best_int";
@@ -42,7 +43,7 @@ interface TesseractLine {
   text?: string;
   bbox?: TesseractBox;
   baseline?: TesseractBox;
-  words?: Array<{ text?: string; bbox?: TesseractBox }>;
+  words?: Array<{ text?: string; bbox?: TesseractBox; confidence?: number }>;
   rowAttributes?: { rowHeight?: number };
 }
 
@@ -181,7 +182,7 @@ export interface OcrLine {
   /** How much the baseline falls per pixel to the right: a scan is rarely quite straight. */
   tilt?: number;
   /** In reading order. */
-  words?: { text: string; x0: number; x1: number }[];
+  words?: { text: string; x0: number; x1: number; confidence?: number }[];
 }
 
 export interface OcrSession {
@@ -189,6 +190,31 @@ export interface OcrSession {
   readLines: (canvas: HTMLCanvasElement) => Promise<{ lines: OcrLine[]; confidence: number }>;
   readText: (canvas: HTMLCanvasElement) => Promise<{ text: string; confidence: number }>;
   terminate: () => void;
+}
+
+/** The lines of a page as Tesseract found them. */
+function linesOf(blocks: TesseractBlock[] | null | undefined): OcrLine[] {
+  const lines: OcrLine[] = [];
+  let paragraph = 0;
+  for (const block of blocks || []) {
+    for (const para of block.paragraphs || []) {
+      for (const line of para.lines || []) {
+        // Tesseract wraps runs in invisible direction marks (LRM/RLM); Word doesn't need them.
+        const text = (line.text || "").replace(/[\u200E\u200F\u202A-\u202E]/g, "").replace(/\s+/g, " ").trim();
+        if (!text || !line.bbox) continue;
+        const words = (line.words || []).flatMap((word) => {
+          const own = (word.text || "").replace(/[\u200E\u200F\u202A-\u202E\s]/g, "");
+          return own && word.bbox ? [{ text: own, x0: word.bbox.x0, x1: word.bbox.x1, confidence: word.confidence }] : [];
+        });
+        const baseline = line.baseline && (line.baseline.y0 + line.baseline.y1) / 2;
+        const usable = baseline !== undefined && baseline > line.bbox.y0 && baseline < line.bbox.y1 + 4;
+        const tilt = usable && line.baseline!.x1 > line.baseline!.x0 ? (line.baseline!.y1 - line.baseline!.y0) / (line.baseline!.x1 - line.baseline!.x0) : undefined;
+        lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight, words, baseline: usable ? baseline : undefined, tilt });
+      }
+      paragraph++;
+    }
+  }
+  return lines;
 }
 
 /** A reusable OCR worker. The engine loads the first time something is read. */
@@ -199,33 +225,21 @@ export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: n
     const worker = await untilAborted(workerPromise, signal);
     return (await untilAborted(worker.recognize(canvas, {}, output), signal)).data;
   };
+  const arabic = languages.includes("ara");
+  const again = async (canvas: HTMLCanvasElement) => linesOf((await recognize(canvas, { text: true, blocks: true })).blocks);
   return {
     async readText(canvas) {
-      const data = await recognize(canvas);
-      return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
+      const data = await recognize(canvas, arabic ? { text: true, blocks: true } : undefined);
+      const lines = arabic ? linesOf(data.blocks) : [];
+      if (!lines.length) return { text: tidyText(data.text || ""), confidence: Math.round(data.confidence || 0) };
+      await correctArabicNumbers(canvas, lines, again);
+      const text = lines.map((line, i) => (i && line.paragraph !== lines[i - 1].paragraph ? "\n" : "") + line.text).join("\n");
+      return { text: tidyText(text), confidence: Math.round(data.confidence || 0) };
     },
     async readLines(canvas) {
       const data = await recognize(canvas, { text: true, blocks: true });
-      const lines: OcrLine[] = [];
-      let paragraph = 0;
-      for (const block of data.blocks || []) {
-        for (const para of block.paragraphs || []) {
-          for (const line of para.lines || []) {
-            // Tesseract wraps runs in invisible direction marks (LRM/RLM); Word doesn't need them.
-            const text = (line.text || "").replace(/[\u200E\u200F\u202A-\u202E]/g, "").replace(/\s+/g, " ").trim();
-            if (!text || !line.bbox) continue;
-            const words = (line.words || []).flatMap((word) => {
-              const own = (word.text || "").replace(/[\u200E\u200F\u202A-\u202E\s]/g, "");
-              return own && word.bbox ? [{ text: own, x0: word.bbox.x0, x1: word.bbox.x1 }] : [];
-            });
-            const baseline = line.baseline && (line.baseline.y0 + line.baseline.y1) / 2;
-            const usable = baseline !== undefined && baseline > line.bbox.y0 && baseline < line.bbox.y1 + 4;
-            const tilt = usable && line.baseline!.x1 > line.baseline!.x0 ? (line.baseline!.y1 - line.baseline!.y0) / (line.baseline!.x1 - line.baseline!.x0) : undefined;
-            lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight, words, baseline: usable ? baseline : undefined, tilt });
-          }
-          paragraph++;
-        }
-      }
+      const lines = linesOf(data.blocks);
+      if (arabic) await correctArabicNumbers(canvas, lines, again);
       // Fallback when the engine gives no layout: plain lines, no positions.
       if (lines.length === 0) {
         const parts = tidyText(data.text || "").split(/\n\s*\n/);
