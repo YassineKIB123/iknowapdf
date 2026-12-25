@@ -1,251 +1,257 @@
 "use client";
 
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowDownUp, ArrowLeft, ArrowRight, CheckSquare, Copy, Download, FileOutput, FilePlus2, Loader2, Plus, RefreshCw, RotateCw, Square, Trash2, Undo2 } from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
-
-import React, { useState, useEffect, useRef } from "react";
-import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
-import { downloadBlob, loadPdfJs, openPdfForEditing, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckSquare,
-  Download,
-  FileOutput,
-  FileText,
-  GripVertical,
-  Loader2,
-  AlertCircle,
-  RefreshCw,
-  Square,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ToolLayout } from "@/components/tools/ToolLayout";
+import { ErrorNote, FileHeader, messageOf, pages as pagesOf, Workspace, inputClass } from "@/components/tools/parts";
+import { PICTURE_ACCEPT, pickerTypes } from "@/lib/file-types";
+import type { Sheet } from "@/lib/pdf/organize-pdf";
+import { downloadBlob, ensureUnlockedPdf, loadPdfJs, openPdfForEditing, parsePageRangeString, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
+import { canvasBlob } from "@/lib/background";
 
-interface PageThumbnail {
-  /** 0-based index of the page in the uploaded file. */
-  sourceIndex: number;
-  objectUrl: string;
+interface Source {
+  name: string;
+  bytes: Uint8Array;
 }
 
-/** Move the item at `from` so it ends up at position `to`. */
-function moveItem<T>(list: T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
-  const next = [...list];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
+let serial = 0;
+
+/** Moves the chosen sheets, in their order, so that they come before (or after) the one they are dropped on. */
+function moveTo(sheets: Sheet[], moving: Set<number>, target: number): Sheet[] {
+  const at = sheets.findIndex((sheet) => sheet.id === target);
+  if (at < 0 || moving.has(target)) return sheets;
+  const first = sheets.findIndex((sheet) => moving.has(sheet.id));
+  const rest = sheets.filter((sheet) => !moving.has(sheet.id));
+  const to = rest.findIndex((sheet) => sheet.id === target) + (first < at ? 1 : 0);
+  return [...rest.slice(0, to), ...sheets.filter((sheet) => moving.has(sheet.id)), ...rest.slice(to)];
 }
 
 export default function OrganizePdfPage() {
-  const [file, setFile] = useState<File | null>(null);
-  const [thumbnails, setThumbnails] = useState<PageThumbnail[]>([]);
-  /** Current page order, as source indices. Deleted pages are not in this list. */
-  const [order, setOrder] = useState<number[]>([]);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [past, setPast] = useState<Sheet[][]>([]);
+  const [chosen, setChosen] = useState<Set<number>>(new Set());
+  /** Small pictures of the pages: "file-page" to an object URL. */
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [range, setRange] = useState("");
+  const adding = useRef<HTMLInputElement>(null);
+  const urls = useRef<string[]>([]);
+  /** Changes when the file is closed: pictures that are still being drawn are no longer wanted. */
+  const session = useRef(0);
 
-  const [progressText, setProgressText] = useState("");
-  const [isLoadingDoc, setIsLoadingDoc] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      session.current = -1;
+      urls.current.forEach((url) => URL.revokeObjectURL(url));
+    },
+    []
+  );
 
-  const thumbnailsRef = useRef<PageThumbnail[]>([]);
-  useEffect(() => {
-    thumbnailsRef.current = thumbnails;
-  }, [thumbnails]);
-  useEffect(() => {
-    return () => thumbnailsRef.current.forEach((t) => URL.revokeObjectURL(t.objectUrl));
-  }, []);
-
-  const pageCount = thumbnails.length;
-  const isChanged =
-    order.length !== pageCount || order.some((sourceIndex, position) => sourceIndex !== position);
-
-  const resetMessages = () => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
+  const drawPages = async (pdf: PDFDocumentProxy, source: number, wanted: number) => {
+    const canvas = document.createElement("canvas");
+    try {
+      let batch: Record<string, string> = {};
+      for (let i = 1; i <= pdf.numPages && session.current === wanted; i++) {
+        const page = await pdf.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 300 / Math.max(base.width, base.height) });
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise.catch(() => {});
+        const blob = await canvasBlob(canvas, "image/jpeg", 0.75);
+        page.cleanup();
+        if (!blob || session.current !== wanted) continue;
+        const url = URL.createObjectURL(blob);
+        urls.current.push(url);
+        batch[`${source}-${i - 1}`] = url;
+        if (i <= 12 || i % 12 === 0 || i === pdf.numPages) {
+          const ready = batch;
+          batch = {};
+          setThumbs((all) => ({ ...all, ...ready }));
+        }
+      }
+    } finally {
+      canvas.width = canvas.height = 0;
+      void pdf.loadingTask.destroy();
+    }
   };
 
-  const handleFileSelected = async (files: File[]) => {
-    const picked = files[0];
-    if (!picked) return;
+  const change = (next: Sheet[]) => {
+    setPast((all) => [...all.slice(-49), sheets]);
+    setSheets(next);
+    setDone(null);
+    setError(null);
+  };
 
-    thumbnails.forEach((t) => URL.revokeObjectURL(t.objectUrl));
-    setThumbnails([]);
-    setOrder([]);
-    setSelected(new Set());
-    resetMessages();
-    setIsLoadingDoc(true);
-    setFile(picked);
+  /** New pages go after the last chosen page, or to the end. */
+  const insertAt = () => {
+    const last = sheets.reduce((at, sheet, i) => (chosen.has(sheet.id) ? i : at), -1);
+    return last < 0 ? sheets.length : last + 1;
+  };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let pdf: any = null;
-    const canvas = document.createElement("canvas");
-    const loaded: PageThumbnail[] = [];
+  const addFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setBusy("Opening…");
+    setError(null);
+    setDone(null);
+    const at = insertAt();
+    const added: Sheet[] = [];
+    const opened: Source[] = [];
+    const wanted = session.current;
     try {
       const pdfjs = await loadPdfJs();
-      const data = await picked.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data, ...PDFJS_DOC_OPTIONS }).promise;
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        setProgressText(`Rendering page ${i} of ${pdf.numPages}...`);
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 0.4 });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) continue;
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        const blob = await new Promise<Blob | null>((res) =>
-          canvas.toBlob((b) => res(b), "image/jpeg", 0.72)
-        );
-        if (blob) loaded.push({ sourceIndex: i - 1, objectUrl: URL.createObjectURL(blob) });
+      for (const file of files) {
+        let data: ArrayBuffer | Uint8Array;
+        if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) data = await (await ensureUnlockedPdf(file)).arrayBuffer();
+        else {
+          const { imagesToPDF } = await import("@/lib/pdf/images-to-pdf");
+          data = await imagesToPDF([file], { orientation: "auto", margin: 0, pageSize: "A4" });
+        }
+        const { bytes, doc } = await openPdfForEditing(data, file.name);
+        const source = sources.length + opened.length;
+        opened.push({ name: file.name, bytes });
+        for (let index = 0; index < doc.getPageCount(); index++) added.push({ id: ++serial, from: { source, index }, turn: 0 });
+        const pdf: PDFDocumentProxy = await pdfjs.getDocument({ data: bytes.slice(), ...PDFJS_DOC_OPTIONS }).promise;
+        void drawPages(pdf, source, wanted).catch(() => {});
       }
-
-      if (loaded.length !== pdf.numPages) {
-        throw new Error("Some pages could not be rendered. The file may be damaged.");
-      }
-      setThumbnails(loaded);
-      setOrder(loaded.map((t) => t.sourceIndex));
-    } catch (err: unknown) {
-      loaded.forEach((t) => URL.revokeObjectURL(t.objectUrl));
-      setErrorMessage(err instanceof Error ? err.message : "Failed to load PDF.");
-      setFile(null);
+    } catch (reason) {
+      setError(messageOf(reason, "This file couldn't be opened."));
     } finally {
-      canvas.width = 0;
-      canvas.height = 0;
-      if (pdf && typeof pdf.destroy === "function") pdf.destroy().catch(() => {});
-      setIsLoadingDoc(false);
-      setProgressText("");
+      setBusy(null);
     }
+    if (!added.length) return;
+    setSources((all) => [...all, ...opened]);
+    const next = [...sheets.slice(0, at), ...added, ...sheets.slice(at)];
+    if (sheets.length) setPast((all) => [...all.slice(-49), sheets]);
+    setSheets(next);
   };
 
-  const movePage = (from: number, to: number) => {
-    resetMessages();
-    setOrder((prev) => moveItem(prev, from, to));
+  const close = () => {
+    session.current++;
+    urls.current.forEach((url) => URL.revokeObjectURL(url));
+    urls.current = [];
+    setSources([]);
+    setSheets([]);
+    setPast([]);
+    setChosen(new Set());
+    setThumbs({});
+    setRange("");
+    setError(null);
+    setDone(null);
   };
 
-  const deletePage = (sourceIndex: number) => {
-    resetMessages();
-    setOrder((prev) => prev.filter((i) => i !== sourceIndex));
-    setSelected((prev) => {
-      const next = new Set(prev);
-      next.delete(sourceIndex);
-      return next;
-    });
+  const undo = () => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setSheets(last);
+    setPast(past.slice(0, -1));
+    setDone(null);
+    setError(null);
   };
+  const undoRef = useRef(undo);
+  useEffect(() => {
+    undoRef.current = undo;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || (e.target as HTMLElement).matches?.("input, textarea")) return;
+      e.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-  const toggleSelected = (sourceIndex: number) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(sourceIndex)) next.delete(sourceIndex);
-      else next.add(sourceIndex);
-      return next;
-    });
-  };
-
-  const deleteSelected = () => {
-    if (selected.size === 0) return;
-    if (selected.size >= order.length) {
-      setErrorMessage("A PDF needs at least one page. Keep at least one page.");
+  const turnOf = (sheet: Sheet): Sheet => ({ ...sheet, turn: ((sheet.turn + 90) % 360) as Sheet["turn"] });
+  const remove = (ids: Set<number>) => {
+    if (ids.size >= sheets.length) {
+      setError("A PDF needs at least one page. Keep at least one page.");
       return;
     }
-    resetMessages();
-    setOrder((prev) => prev.filter((i) => !selected.has(i)));
-    setSelected(new Set());
+    change(sheets.filter((sheet) => !ids.has(sheet.id)));
+    setChosen((all) => new Set([...all].filter((id) => !ids.has(id))));
   };
-
-  const selectAll = () => setSelected(new Set(order));
-  const selectNone = () => setSelected(new Set());
-
-  const handleReset = () => {
-    resetMessages();
-    setOrder(thumbnails.map((t) => t.sourceIndex));
-    setSelected(new Set());
+  const duplicate = (ids: Set<number>) => change(sheets.flatMap((sheet) => (ids.has(sheet.id) ? [sheet, { ...sheet, id: ++serial }] : [sheet])));
+  const addBlank = () => {
+    const at = insertAt();
+    change([...sheets.slice(0, at), { id: ++serial, turn: 0 }, ...sheets.slice(at)]);
   };
-
-  const handleClear = () => {
-    thumbnails.forEach((t) => URL.revokeObjectURL(t.objectUrl));
-    setFile(null);
-    setThumbnails([]);
-    setOrder([]);
-    setSelected(new Set());
-    resetMessages();
+  const toggle = (id: number) =>
+    setChosen((all) => {
+      const next = new Set(all);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const step = (at: number, by: 1 | -1) => {
+    const next = [...sheets];
+    [next[at], next[at + by]] = [next[at + by], next[at]];
+    change(next);
   };
-
-  /** Build a new PDF from the given source page indices, in that order. */
-  const buildPdf = async (indices: number[]): Promise<Uint8Array> => {
-    if (!file) throw new Error("No file loaded.");
-    const { doc, bytes } = await openPdfForEditing(await file.arrayBuffer(), file.name);
-    const { selectPdfPages } = await import("@/lib/pdf/pdf-page-selection");
-    return selectPdfPages([{ bytes, doc, indices }]);
-  };
-
-  const baseName = (file?.name ?? "document.pdf").replace(/\.pdf$/i, "");
-
-  const handleSave = async () => {
-    if (!file || order.length === 0) return;
-    setIsProcessing(true);
-    resetMessages();
+  const chooseRange = () => {
+    if (!range.trim()) return;
     try {
-      const bytes = await buildPdf(order);
-      const name = `${baseName}_organized.pdf`;
-      downloadBlob(bytes, name);
-      setSuccessMessage(`Saved "${name}" with ${order.length} page${order.length === 1 ? "" : "s"}.`);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to save the PDF.");
-    } finally {
-      setIsProcessing(false);
+      setChosen(new Set(parsePageRangeString(range, sheets.length).map((index) => sheets[index].id)));
+      setError(null);
+    } catch (reason) {
+      setError(messageOf(reason, "Check the page numbers."));
     }
   };
 
-  const handleExtract = async () => {
-    if (!file || selected.size === 0) return;
-    setIsProcessing(true);
-    resetMessages();
+  const save = async (list: Sheet[], suffix: string, verb: string) => {
+    setBusy("Building PDF…");
+    setError(null);
+    setDone(null);
     try {
-      // Keep the on-screen order for the extracted pages.
-      const indices = order.filter((i) => selected.has(i));
-      const bytes = await buildPdf(indices);
-      const name = `${baseName}_extracted.pdf`;
+      const { buildFromSheets } = await import("@/lib/pdf/organize-pdf");
+      const bytes = await buildFromSheets(list, sources.map((source) => source.bytes));
+      const name = `${sources[0].name.replace(/\.[^.]+$/, "")}_${suffix}.pdf`;
       downloadBlob(bytes, name);
-      setSuccessMessage(`Extracted ${indices.length} page${indices.length === 1 ? "" : "s"} into "${name}".`);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to extract pages.");
+      setDone(`${verb} "${name}" with ${pagesOf(list.length)}.`);
+    } catch (reason) {
+      setError(messageOf(reason, "The PDF couldn't be saved."));
     } finally {
-      setIsProcessing(false);
+      setBusy(null);
     }
   };
 
-  const thumbBySource = new Map(thumbnails.map((t) => [t.sourceIndex, t]));
+  const some = chosen.size > 0;
   const btn =
-    "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
+    "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
   const iconBtn =
-    "rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-white";
+    "rounded-lg p-1 text-slate-500 sm:p-1.5 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-white";
 
   return (
     <ToolLayout
       toolId="organizePdf"
       title="Organize PDF Pages"
-      description="Reorder pages by dragging them, delete the pages you don't need, or pull selected pages out into a new PDF. Everything runs in your browser."
+      description="Reorder, rotate, duplicate and delete PDF pages, add blank pages or pages from other files, or pull pages out into a new PDF. Everything runs in your browser."
       faqs={[
         {
           question: "How do I change the order of pages in a PDF?",
           answer:
-            "Upload the PDF, then drag a page thumbnail to its new position. On a phone, use the left and right arrows under each page. Click Save PDF to download the file in the new order.",
+            "Upload the PDF, then drag a page to its new position. Select several pages first to move them together. On a phone, use the left and right arrows under each page. Click Save PDF to download the file in the new order.",
+        },
+        {
+          question: "Can I add pages from another PDF, or a picture?",
+          answer:
+            "Yes. Click Add pages and choose PDFs or pictures. They are inserted after the last selected page, or at the end when nothing is selected. Blank page adds an empty page the same way.",
         },
         {
           question: "Can I delete pages from a PDF without uploading it?",
           answer:
-            "Yes. Click the trash icon on a page, or select several pages and click Delete selected. The file is read and rebuilt in your browser with pdf-lib and is never sent to a server.",
+            "Yes. Click the trash icon on a page, or select several pages and click Delete. The file is read and rebuilt in your browser with pdf-lib and is never sent to a server.",
         },
         {
           question: "How do I extract only some pages into a new PDF?",
           answer:
-            "Tick the pages you want and click Extract selected. You get a new PDF with just those pages, in the order they appear on screen. The original file is not changed.",
+            "Select the pages you want and click Extract selected. You get a new PDF with just those pages, in the order they appear on screen. The original file is not changed.",
         },
         {
           question: "Do reordered pages lose quality, links or text?",
@@ -255,160 +261,177 @@ export default function OrganizePdfPage() {
       ]}
     >
       <div className="space-y-6">
-        {!file && (
-          <FileDropzone accept="application/pdf,.pdf" multiple={false} onFilesSelected={handleFileSelected} />
-        )}
-
-        {isLoadingDoc && (
+        {sheets.length === 0 && !busy && <FileDropzone accept="application/pdf,.pdf" multiple={false} onFilesSelected={(files) => void addFiles(files)} />}
+        {sheets.length === 0 && busy && (
           <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-8 text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
             <Loader2 className="h-5 w-5 animate-spin text-rose-600" />
-            <span className="text-sm font-semibold">{progressText || "Generating page thumbnails..."}</span>
+            <span className="text-sm font-semibold">{busy}</span>
           </div>
         )}
+        {sheets.length === 0 && error && <ErrorNote>{error}</ErrorNote>}
 
-        {!file && errorMessage && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
+        {sheets.length > 0 && (
+          <Workspace>
+            <FileHeader
+              name={sources.length > 1 ? `${sources[0].name} + ${sources.length - 1} more` : sources[0].name}
+              detail={`${pagesOf(sheets.length)}${some ? ` · ${chosen.size} selected` : ""}`}
+              onClose={close}
+              disabled={Boolean(busy)}
+            />
 
-        {file && !isLoadingDoc && pageCount > 0 && (
-          <div className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600 dark:border-rose-900/40 dark:bg-rose-950/40 dark:text-rose-400">
-                  <FileText className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{file.name}</p>
-                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                    {order.length} of {pageCount} pages kept
-                    {selected.size > 0 ? ` · ${selected.size} selected` : ""}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={handleReset} disabled={!isChanged && selected.size === 0} className={btn}>
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Reset</span>
-                </button>
-                <button type="button" onClick={handleClear} className={btn}>
-                  <X className="h-3.5 w-3.5" />
-                  <span>Close file</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={selected.size === order.length ? selectNone : selectAll} className={btn}>
-                {selected.size === order.length ? <Square className="h-3.5 w-3.5" /> : <CheckSquare className="h-3.5 w-3.5 text-rose-600" />}
-                <span>{selected.size === order.length ? "Select none" : "Select all"}</span>
+            <div className="sticky top-16 z-20 -mx-1 flex items-center gap-2 overflow-x-auto rounded-xl sm:flex-wrap border border-slate-200 bg-slate-50/95 p-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+              <button type="button" onClick={() => adding.current?.click()} disabled={Boolean(busy)} className={btn}>
+                <FilePlus2 className="h-3.5 w-3.5 text-rose-600" />
+                Add pages
               </button>
-              <button type="button" onClick={deleteSelected} disabled={selected.size === 0} className={btn}>
+              <input
+                ref={adding}
+                type="file"
+                multiple
+                accept={pickerTypes(`application/pdf,.pdf,${PICTURE_ACCEPT}`)}
+                aria-label="Add pages from PDFs or pictures"
+                className="hidden"
+                onChange={(e) => {
+                  void addFiles(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
+              <button type="button" onClick={addBlank} disabled={Boolean(busy)} className={btn}>
+                <Plus className="h-3.5 w-3.5 text-rose-600" />
+                Blank page
+              </button>
+              <span className="mx-1 hidden h-5 w-px bg-slate-300 sm:block dark:bg-slate-700" />
+              <button type="button" onClick={() => change(sheets.map((sheet) => (!some || chosen.has(sheet.id) ? turnOf(sheet) : sheet)))} disabled={Boolean(busy)} className={btn}>
+                <RotateCw className="h-3.5 w-3.5" />
+                {some ? "Rotate" : "Rotate all"}
+              </button>
+              <button type="button" onClick={() => duplicate(chosen)} disabled={!some || Boolean(busy)} className={btn}>
+                <Copy className="h-3.5 w-3.5" />
+                Duplicate
+              </button>
+              <button type="button" onClick={() => remove(chosen)} disabled={!some || Boolean(busy)} className={btn}>
                 <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                <span>Delete selected</span>
+                Delete
               </button>
-              <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
-                Drag pages to reorder them.
-              </p>
+              <button type="button" onClick={() => change([...sheets].reverse())} disabled={sheets.length < 2 || Boolean(busy)} className={btn}>
+                <ArrowDownUp className="h-3.5 w-3.5" />
+                Reverse
+              </button>
+              <span className="mx-1 hidden h-5 w-px bg-slate-300 sm:block dark:bg-slate-700" />
+              <button type="button" onClick={undo} disabled={!past.length || Boolean(busy)} className={btn}>
+                <Undo2 className="h-3.5 w-3.5" />
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const first = past[0];
+                  if (!first) return;
+                  setPast([]);
+                  setSheets(first);
+                  setChosen(new Set());
+                  setDone(null);
+                  setError(null);
+                }}
+                disabled={!past.length || Boolean(busy)}
+                className={btn}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reset
+              </button>
             </div>
 
-            <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {order.map((sourceIndex, position) => {
-                const thumb = thumbBySource.get(sourceIndex);
-                if (!thumb) return null;
-                const isSelected = selected.has(sourceIndex);
-                const isDropTarget = dragOver === position && dragFrom !== null && dragFrom !== position;
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <button type="button" onClick={() => setChosen(chosen.size === sheets.length ? new Set() : new Set(sheets.map((sheet) => sheet.id)))} className={btn}>
+                {chosen.size === sheets.length ? <Square className="h-3.5 w-3.5" /> : <CheckSquare className="h-3.5 w-3.5 text-rose-600" />}
+                {chosen.size === sheets.length ? "Select none" : "Select all"}
+              </button>
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  chooseRange();
+                }}
+              >
+                <input type="text" value={range} onChange={(e) => setRange(e.target.value)} placeholder="2, 5-8" aria-label="Pages to select" className={`${inputClass} max-w-28 py-1.5 font-mono text-xs`} />
+                <button type="submit" disabled={!range.trim()} className={btn}>
+                  Select
+                </button>
+              </form>
+              <span>Click pages to select them. Drag to move.</span>
+            </div>
+
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
+              {sheets.map((sheet, position) => {
+                const { id, from, turn } = sheet;
+                const thumb = from && thumbs[`${from.source}-${from.index}`];
+                const on = chosen.has(id);
+                const target = drag && drag.over === id && drag.from !== id;
+                const number = position + 1;
                 return (
                   <li
-                    key={sourceIndex}
-                    draggable
+                    key={id}
+                    data-testid="sheet"
+                    draggable={!busy}
                     onDragStart={(e) => {
-                      setDragFrom(position);
                       e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", String(position));
+                      e.dataTransfer.setData("text/plain", String(number));
+                      setDrag({ from: id, over: id });
                     }}
                     onDragOver={(e) => {
+                      if (!drag) return;
                       e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      if (dragOver !== position) setDragOver(position);
+                      if (drag.over !== id) setDrag({ ...drag, over: id });
                     }}
                     onDrop={(e) => {
+                      if (!drag) return;
                       e.preventDefault();
-                      if (dragFrom !== null) movePage(dragFrom, position);
-                      setDragFrom(null);
-                      setDragOver(null);
+                      const moving = chosen.has(drag.from) ? chosen : new Set([drag.from]);
+                      if (!moving.has(id)) change(moveTo(sheets, moving, id));
+                      setDrag(null);
                     }}
-                    onDragEnd={() => {
-                      setDragFrom(null);
-                      setDragOver(null);
-                    }}
-                    className={`flex cursor-grab flex-col rounded-xl border bg-white p-3 shadow-2xs transition-all active:cursor-grabbing dark:bg-slate-950 ${
-                      isSelected
-                        ? "border-rose-500 ring-2 ring-rose-500/30"
-                        : "border-slate-200 dark:border-slate-800"
-                    } ${isDropTarget ? "scale-[1.03] border-dashed border-rose-500" : ""} ${
-                      dragFrom === position ? "opacity-40" : ""
+                    onDragEnd={() => setDrag(null)}
+                    className={`group relative cursor-grab rounded-xl border bg-white p-2 transition-colors dark:bg-slate-900 ${drag && (drag.from === id || (chosen.has(drag.from) && on)) ? "opacity-40" : ""} ${
+                      target ? "border-rose-500 ring-2 ring-rose-500/40" : on ? "border-rose-500 ring-2 ring-rose-500/20" : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleSelected(sourceIndex)}
-                      aria-pressed={isSelected}
-                      aria-label={`${isSelected ? "Unselect" : "Select"} page ${sourceIndex + 1}`}
-                      className="relative flex h-44 w-full items-center justify-center overflow-hidden rounded bg-slate-50 p-2 dark:bg-slate-900"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={thumb.objectUrl}
-                        alt={`Page ${sourceIndex + 1}`}
-                        draggable={false}
-                        className="max-h-full max-w-full rounded object-contain shadow-xs"
-                      />
-                      <span className="absolute left-1 top-1">
-                        {isSelected ? (
-                          <CheckSquare className="h-4 w-4 rounded bg-white text-rose-600 dark:bg-slate-950" />
+                    <button type="button" onClick={() => toggle(id)} aria-pressed={on} aria-label={`Select page ${number}`} className="relative block w-full">
+                      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- a picture made on this device
+                          <img src={thumb} alt={`Page ${number}`} draggable={false} style={{ transform: `rotate(${turn}deg)` }} className="max-h-full max-w-full object-contain shadow-sm transition-transform" />
+                        ) : from ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-slate-300" />
                         ) : (
-                          <Square className="h-4 w-4 rounded bg-white/80 text-slate-400 dark:bg-slate-950/80" />
+                          <span style={{ transform: `rotate(${turn}deg)` }} className="flex h-full w-[71%] items-center justify-center bg-white text-[11px] font-semibold text-slate-400 shadow-sm">
+                            Blank
+                          </span>
                         )}
                       </span>
-                      <span className="absolute bottom-1 left-1 rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-white">
-                        {position + 1}
-                        {sourceIndex !== position ? ` (was ${sourceIndex + 1})` : ""}
+                      <span className="absolute top-1.5 left-1.5">
+                        {on ? <CheckSquare className="h-4 w-4 rounded bg-white text-rose-600 dark:bg-slate-950" /> : <Square className="h-4 w-4 rounded bg-white/80 text-slate-400 dark:bg-slate-950/80" />}
                       </span>
+                      <span className="absolute bottom-1.5 left-1.5 rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-white">{number}</span>
+                      {sources.length > 1 && from && (
+                        <span className="absolute right-1.5 bottom-1.5 max-w-[65%] truncate rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600" title={sources[from.source].name}>
+                          {sources[from.source].name}
+                        </span>
+                      )}
                     </button>
-
-                    <div className="mt-2 flex items-center justify-between border-t border-slate-100 px-1 pt-2 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => movePage(position, position - 1)}
-                        disabled={position === 0}
-                        aria-label={`Move page ${sourceIndex + 1} earlier`}
-                        title="Move earlier"
-                        className={iconBtn}
-                      >
+                    <div className="mt-1.5 flex items-center justify-between">
+                      <button type="button" onClick={() => step(position, -1)} disabled={position === 0 || Boolean(busy)} aria-label={`Move page ${number} earlier`} title="Move earlier" className={iconBtn}>
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </button>
-                      <GripVertical className="hidden h-3.5 w-3.5 text-slate-300 sm:block dark:text-slate-600" aria-hidden />
-                      <button
-                        type="button"
-                        onClick={() => deletePage(sourceIndex)}
-                        disabled={order.length <= 1}
-                        aria-label={`Delete page ${sourceIndex + 1}`}
-                        title="Delete page"
-                        className={`${iconBtn} hover:text-red-600`}
-                      >
+                      <button type="button" onClick={() => change(sheets.map((s) => (s.id === id ? turnOf(s) : s)))} disabled={Boolean(busy)} aria-label={`Rotate page ${number}`} title="Rotate" className={iconBtn}>
+                        <RotateCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" onClick={() => duplicate(new Set([id]))} disabled={Boolean(busy)} aria-label={`Duplicate page ${number}`} title="Duplicate" className={iconBtn}>
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" onClick={() => remove(new Set([id]))} disabled={sheets.length <= 1 || Boolean(busy)} aria-label={`Delete page ${number}`} title="Delete page" className={`${iconBtn} hover:text-red-600`}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => movePage(position, position + 1)}
-                        disabled={position === order.length - 1}
-                        aria-label={`Move page ${sourceIndex + 1} later`}
-                        title="Move later"
-                        className={iconBtn}
-                      >
+                      <button type="button" onClick={() => step(position, 1)} disabled={position === sheets.length - 1 || Boolean(busy)} aria-label={`Move page ${number} later`} title="Move later" className={iconBtn}>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -417,36 +440,30 @@ export default function OrganizePdfPage() {
               })}
             </ol>
 
-            {errorMessage && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {successMessage && <ToolSuccessAlert message={successMessage} />}
+            {error && <ErrorNote>{error}</ErrorNote>}
+            {done && <ToolSuccessAlert message={done} />}
 
             <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
               <button
                 type="button"
-                onClick={handleExtract}
-                disabled={isProcessing || selected.size === 0}
+                onClick={() => void save(sheets.filter((sheet) => chosen.has(sheet.id)), "extracted", "Extracted")}
+                disabled={Boolean(busy) || !some}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               >
                 <FileOutput className="h-4 w-4 text-rose-600" />
-                <span>Extract selected{selected.size > 0 ? ` (${selected.size})` : ""}</span>
+                <span>Extract selected{some ? ` (${chosen.size})` : ""}</span>
               </button>
               <button
                 type="button"
-                onClick={handleSave}
-                disabled={isProcessing || order.length === 0}
+                onClick={() => void save(sheets, "organized", "Saved")}
+                disabled={Boolean(busy)}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition-all hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                <span>{isProcessing ? "Building PDF..." : "Save PDF"}</span>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                <span>{busy ?? "Save PDF"}</span>
               </button>
             </div>
-          </div>
+          </Workspace>
         )}
       </div>
     </ToolLayout>

@@ -21,12 +21,14 @@ const INKS = ["#0f172a", "#1d4ed8", "#dc2626"] as const;
 const PAPER = "repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px";
 
 interface SignatureDialogProps {
+  /** Shown instead of "New signature". */
+  title?: string;
   onClose: () => void;
   onDone: (picture: PlacedPicture) => void;
 }
 
 /** Makes a signature: drawn, typed or from a picture. The result is cut to its ink. */
-export function SignatureDialog({ onClose, onDone }: SignatureDialogProps) {
+export function SignatureDialog({ title, onClose, onDone }: SignatureDialogProps) {
   const { t } = useLanguage();
   const s = t.toolUi.sign;
   const [mode, setMode] = useState<"draw" | "type" | "upload">("draw");
@@ -146,11 +148,11 @@ export function SignatureDialog({ onClose, onDone }: SignatureDialogProps) {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={s.newSignature} className="max-h-full w-full max-w-lg space-y-4 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-5 dark:border-slate-700 dark:bg-slate-900">
+      <div role="dialog" aria-modal="true" aria-label={title ?? s.newSignature} className="max-h-full w-full max-w-lg space-y-4 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-5 dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <PenTool className="h-4 w-4 text-sky-600" />
-            {s.newSignature}
+            {title ?? s.newSignature}
           </h3>
           <button type="button" onClick={onClose} aria-label={t.common.close} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
             <X className="h-4 w-4" />

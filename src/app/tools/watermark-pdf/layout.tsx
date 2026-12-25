@@ -6,7 +6,7 @@ export const metadata: Metadata = toolMetadata({
   localeSlug: "watermark-pdf",
   title: "Add Watermark & Page Numbers to PDF – Free Online",
   description:
-    "Stamp CONFIDENTIAL, DRAFT or custom text watermarks and add page numbers to a PDF. Processed in your browser — free, no upload.",
+    "Put a text such as CONFIDENTIAL or your logo on a PDF, choose the place and pages, and add page numbers. Free, in your browser, no upload.",
 });
 
 export default function WatermarkPdfLayout({ children }: { children: React.ReactNode }) {

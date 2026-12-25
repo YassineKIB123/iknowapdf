@@ -432,7 +432,7 @@ function placeOf(cell: TableCell, paragraphs: Paragraph[]): SheetCell["valign"] 
   return above < below ? "top" : "bottom";
 }
 
-export async function writeExcel(pages: PdfPage[]): Promise<Blob> {
+function sheetsOf(pages: PdfPage[]): Sheet[] {
   const paragraphs = pages.flatMap((p) => paragraphsOf(p.layout));
   const vocabulary = buildVocabulary(paragraphs);
   const values = readValueStyle(paragraphs.flatMap((p) => p.lines.flatMap((l) => l.pieces.map((piece) => piece.text))));
@@ -460,5 +460,28 @@ export async function writeExcel(pages: PdfPage[]): Promise<Blob> {
     writer.addLoose(page);
   });
   const named = sheets.map(({ writer, from, to }) => ({ writer, name: from === to ? `Page ${from}` : `Pages ${from}-${to}` })).filter((s, i, all) => !s.writer.empty || all.length === 1);
-  return writeWorkbook((named.length ? named : [{ writer: sheets[0].writer, name: "Page 1" }]).map((s) => s.writer.finish(s.name)));
+  return (named.length ? named : [{ writer: sheets[0].writer, name: "Page 1" }]).map((s) => s.writer.finish(s.name));
+}
+
+export const writeExcel = (pages: PdfPage[]): Promise<Blob> => writeWorkbook(sheetsOf(pages));
+
+/** Dates and percentages stay as they are written. Other numbers get no currency and no thousands marks, so that every program can read them. */
+function csvText({ runs, value, format = "" }: SheetCell): string {
+  const text = textOf(runs).trim();
+  const [plain] = format.replace(/"[^"]*"/g, "").split(";");
+  if (value === undefined || /[%ymd]/.test(plain)) return text;
+  return value.toFixed(/\.(0+)/.exec(plain)?.[1].length ?? 0);
+}
+
+/** The same rows and columns as the workbook. A CSV file has one sheet: the pages follow each other after an empty row. */
+export function writeCsv(pages: PdfPage[]): string {
+  const parts = sheetsOf(pages).map(({ cells }) => {
+    const rows: string[][] = [];
+    for (const cell of cells) {
+      const row = (rows[cell.row] ??= []);
+      row[cell.col] = [row[cell.col], csvText(cell)].filter(Boolean).join(" ");
+    }
+    return Array.from(rows, (row) => Array.from(row ?? [], (text = "") => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)).join(",")).join("\r\n");
+  });
+  return `${parts.join("\r\n\r\n")}\r\n`;
 }

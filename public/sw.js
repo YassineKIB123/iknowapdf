@@ -6,18 +6,19 @@
  *    for pages the user has already visited). This guarantees returning visitors always
  *    get the HTML of the current deploy, which references the current hashed chunks.
  *  - /_next/static/* and /pdfjs/*: cache-first (content-hashed / versioned, immutable).
- *    NOTE: /pdfjs/* filenames are not hashed - bump CACHE_VERSION if pdf.js is upgraded.
+ *    NOTE: /pdfjs/* filenames are not hashed - when a file there changes, bump CACHE_VERSION and the
+ *    ?v= number, here and in src/lib/pdf/pdf-utils.ts.
  *  - Everything else (cross-origin, non-GET, RSC payloads, other assets): untouched,
  *    handled by the browser + HTTP cache as normal.
  *
  * Bump CACHE_VERSION whenever the caching strategy changes; old caches are purged on activate.
  */
-const CACHE_VERSION = "iknowapdf-v4";
+const CACHE_VERSION = "iknowapdf-v5";
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 
 const PRECACHE_PAGES = ["/"];
-const PRECACHE_STATIC = ["/pdfjs/pdf.min.js", "/pdfjs/pdf.worker.min.js"];
+const PRECACHE_STATIC = ["/pdfjs/pdf.min.js?v=2", "/pdfjs/pdf.worker.min.js?v=2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

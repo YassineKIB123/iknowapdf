@@ -9,6 +9,7 @@ import { createLayoutHost, PX, type LayoutHost } from "./office/layout-host";
 import { PageCanvas, Writer } from "./office/pdf-writer";
 import { drawOver } from "./page-overlay";
 import { getVisualPageSize } from "./pdf-utils";
+import { nextTask } from "@/lib/background";
 
 export type Numerals = "1" | "i" | "I" | "a" | "A";
 export type NumberFont = "IKSans" | "IKSerif" | "IKMono";
@@ -105,7 +106,7 @@ export async function addPageNumbers(doc: PDFDocument, indices: number[], option
       await painter.draw(doc.getPage(index), labelText(options, order, indices.length), options, index % 2 === 1);
       if (Date.now() - shown > 200) {
         onProgress?.((order + 1) / indices.length);
-        await new Promise((resolve) => setTimeout(resolve));
+        await nextTask();
         shown = Date.now();
       }
     }

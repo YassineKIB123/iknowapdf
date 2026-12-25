@@ -3,10 +3,14 @@ export interface PicturePage {
   orientation: "auto" | "portrait" | "landscape";
   /** In points. */
   margin: number;
-  pageSize: "A4" | "fit";
+  pageSize: "A4" | "Letter" | "fit";
 }
 
+/** Quarter turns to the right. */
+export type Turn = 0 | 1 | 2 | 3;
+
 const A4 = [595.28, 841.89] as const;
+const LETTER = [612, 792] as const;
 
 /** The page for a picture and the place of the picture on it, in points. */
 export function placePicture(width: number, height: number, { orientation, margin, pageSize }: PicturePage) {
@@ -18,7 +22,8 @@ export function placePicture(width: number, height: number, { orientation, margi
     return { page: [w + margin * 2, h + margin * 2] as [number, number], x: margin, y: margin, width: w, height: h };
   }
   const wide = orientation === "auto" ? width > height : orientation === "landscape";
-  const page: [number, number] = wide ? [A4[1], A4[0]] : [A4[0], A4[1]];
+  const [short, long] = pageSize === "Letter" ? LETTER : A4;
+  const page: [number, number] = wide ? [long, short] : [short, long];
   const scale = Math.min((page[0] - margin * 2) / width, (page[1] - margin * 2) / height);
   const [w, h] = [width * scale, height * scale];
   return { page, x: (page[0] - w) / 2, y: (page[1] - h) / 2, width: w, height: h };

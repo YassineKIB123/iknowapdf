@@ -9,6 +9,8 @@
  *  - `minKb`    (minimum) is counted as 1 KB = 1,024 bytes  -> also passes 1,000-based checks.
  */
 
+import { canvasBlob } from "@/lib/background";
+
 export type ImageOutputFormat = "image/jpeg" | "image/webp";
 export type ImageFitMode = "contain" | "cover" | "stretch";
 
@@ -255,23 +257,13 @@ async function encodeCanvas(
   format: ImageOutputFormat,
   quality: number
 ): Promise<Blob> {
-  if (typeof OffscreenCanvas !== "undefined" && canvas instanceof OffscreenCanvas) {
-    return canvas.convertToBlob({ type: format, quality });
-  }
-  return new Promise<Blob>((resolve, reject) => {
-    (canvas as HTMLCanvasElement).toBlob(
-      (blob) =>
-        blob
-          ? resolve(blob)
-          : reject(
-              new ImageCompressionError(
-                "The browser failed to encode the image. Try a smaller image or a different format."
-              )
-            ),
-      format,
-      quality
+  const blob = await canvasBlob(canvas, format, quality);
+  if (!blob) {
+    throw new ImageCompressionError(
+      "The browser failed to encode the image. Try a smaller image or a different format."
     );
-  });
+  }
+  return blob;
 }
 
 let webpSupportPromise: Promise<boolean> | null = null;

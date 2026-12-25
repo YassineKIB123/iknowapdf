@@ -1,6 +1,7 @@
 /** One scanned page: the photo it came from, how it is cut and cleaned, and the finished picture. */
 import { openPicture } from "@/lib/image/signature";
 import { detectDocumentCorners, looksLikePaper, processCanvasWithFilter, warpPerspective, type FilterType, type Point } from "./image-processing";
+import { canvasBlob } from "@/lib/background";
 
 /** The photo, upright and small enough for every phone. */
 export interface ScanPhoto {
@@ -29,8 +30,11 @@ export interface ScannedPage extends ScanLook {
 /** iPhones show nothing for canvases above 16.7 megapixels. */
 const PHOTO_LIMIT = 4000;
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
-  new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("This picture is too large for your browser."))), type, quality));
+const toBlob = async (canvas: HTMLCanvasElement, type: string, quality?: number) => {
+  const blob = await canvasBlob(canvas, type, quality);
+  if (!blob) throw new Error("This picture is too large for your browser.");
+  return blob;
+};
 
 const release = (canvas: HTMLCanvasElement) => {
   canvas.width = canvas.height = 0;

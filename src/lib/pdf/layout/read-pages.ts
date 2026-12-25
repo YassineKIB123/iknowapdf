@@ -3,6 +3,7 @@
  * Pages whose text layer is gibberish (fonts without a Unicode map) or that are only a picture are
  * read with OCR in the browser.
  */
+import { inLanes } from "@/lib/background";
 import type { OcrLanguage, OcrLine, OcrSession } from "@/lib/ocr/ocr";
 import { loadPdfJs, PDFJS_DOC_OPTIONS, PdfPasswordRequiredError, PdfUnreadableError } from "../pdf-utils";
 import { isGarbledTextLayer } from "../text-quality";
@@ -203,8 +204,9 @@ export async function readPdfPages(file: File, opts: ReadPdfOptions, mode: ReadP
   const ocrPages: number[] = [];
   let languages: OcrLanguage[] = opts.ocrLanguages?.length ? [...opts.ocrLanguages] : [];
   let session: OcrSession | null = opts.session ?? null;
-  let current = 0;
-  const report = (extra?: Partial<ReadPdfProgress>) => opts.onProgress?.({ page: current, pageCount: pdf.numPages, ocr: false, ...extra });
+  let done = 0;
+  let over = false;
+  const report = (extra?: Partial<ReadPdfProgress>) => !over && opts.onProgress?.({ page: Math.min(done + 1, pdf.numPages), pageCount: pdf.numPages, ocr: false, ...extra });
 
   async function recognize(canvas: HTMLCanvasElement, region: Box, hints: string, fontNames: string[], offset: number): Promise<{ pieces: Piece[]; confidence: number }> {
     if (!languages.length) languages = guessOcrLanguages(hints, fontNames);
@@ -389,14 +391,18 @@ export async function readPdfPages(file: File, opts: ReadPdfOptions, mode: ReadP
   }
 
   try {
-    for (current = 1; current <= pdf.numPages; current++) {
+    // One by one until a scan turns up: it decides the languages. From then on several at the same time.
+    await inLanes(pdf.numPages, () => session?.lanes ?? 1, async (number) => {
       opts.signal?.throwIfAborted();
-      report();
-      const page = await readPage(current);
-      if (page.ocr) ocrPages.push(current);
-      pages.push(page);
-    }
+      if (!session) report();
+      const page = await readPage(number);
+      pages[number - 1] = page;
+      done++;
+      report({ ocr: page.ocr });
+    });
+    for (const page of pages) if (page.ocr) ocrPages.push(page.number);
   } finally {
+    over = true;
     if (!opts.session) (session as OcrSession | null)?.terminate();
     void pdf.destroy();
   }

@@ -1,388 +1,295 @@
 "use client";
 
+import React, { useEffect, useRef, useState } from "react";
+import { Archive, Download, FileImage, Loader2, X } from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ToolSuccessAlert } from "@/components/common/ToolSuccessAlert";
-
-import React, { useState, useEffect, useRef } from "react";
-import { ToolLayout } from "@/components/tools/ToolLayout";
 import { FileDropzone } from "@/components/tools/FileDropzone";
+import { ToolLayout } from "@/components/tools/ToolLayout";
+import { Choice, ErrorNote, Field, inputClass, MainButton, messageOf, Workspace } from "@/components/tools/parts";
+import { AddMore } from "@/components/tools/parts/AddMore";
+import { useWords } from "@/components/tools/parts/useWords";
 import { useLanguage } from "@/context/LanguageContext";
-import { downloadBlob, loadPdfJs, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
+import { canvasBlob } from "@/lib/background";
 import { setImageDensity } from "@/lib/image/image-density";
-import {
-  FileImage,
-  Download,
-  Loader2,
-  Trash2,
-  FileText,
-  Sliders,
-  AlertCircle,
-  Archive,
-} from "lucide-react";
+import { drawableSize, packFiles } from "@/lib/image/picture";
+import { downloadBlob, loadPdfJs, parsePageRangeString, PDFJS_DOC_OPTIONS } from "@/lib/pdf/pdf-utils";
 
-interface RenderedPage {
-  pageNumber: number;
-  objectUrl: string;
+interface Settings {
+  format: "png" | "jpeg";
+  dpi: 72 | 150 | 300;
+  /** Page numbers such as "1-3, 8". Empty: every page. */
+  range: string;
+}
+
+interface Picture {
+  file: File;
+  page: number;
+  name: string;
+  url: string;
   blob: Blob;
 }
+
+const baseName = (file: File) => file.name.replace(/\.pdf$/i, "");
 
 interface PdfToImagesPageProps {
   initialFormat?: "png" | "jpeg";
 }
 
-export default function PdfToImagesPage({
-  initialFormat = "png",
-}: PdfToImagesPageProps = {}) {
+export default function PdfToImagesPage({ initialFormat = "png" }: PdfToImagesPageProps = {}) {
   const { t } = useLanguage();
-  const [file, setFile] = useState<File | null>(null);
-  const [format, setFormat] = useState<"png" | "jpeg">(initialFormat);
-  const [resolution, setResolution] = useState<150 | 300>(150);
-  const [pages, setPages] = useState<RenderedPage[]>([]);
-  const [progressText, setProgressText] = useState<string>("");
+  const say = useWords();
+  const labels = t.toolUi.pdfToImages;
+  const [files, setFiles] = useState<File[]>([]);
+  const [settings, setSettings] = useState<Settings>({ format: initialFormat, dpi: 150, range: "" });
+  const [range, setRange] = useState("");
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [progress, setProgress] = useState<{ name: string; page: number; count: number } | null>(null);
+  const [packing, setPacking] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [done, setDone] = useState<string | null>(null);
+  const run = useRef(0);
+  const urls = useRef<string[]>([]);
 
-  const [isLoadingDoc, setIsLoadingDoc] = useState(false);
-  const [isZipping, setIsZipping] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const freeUrls = () => {
+    urls.current.forEach((url) => URL.revokeObjectURL(url));
+    urls.current = [];
+  };
+  useEffect(
+    () => () => {
+      run.current = -1;
+      freeUrls();
+    },
+    []
+  );
 
-  const pagesRef = useRef<RenderedPage[]>([]);
-  useEffect(() => {
-    pagesRef.current = pages;
-  }, [pages]);
-
-  useEffect(() => {
-    return () => {
-      pagesRef.current.forEach((p) => URL.revokeObjectURL(p.objectUrl));
-    };
-  }, []);
-
-  const renderPdfPages = async (
-    targetFile: File,
-    selectedFormat: "png" | "jpeg",
-    dpi: 150 | 300
-  ) => {
-    pages.forEach((p) => URL.revokeObjectURL(p.objectUrl));
-    setIsLoadingDoc(true);
-    setErrorMessage(null);
-
-    let pdf: any = null;
+  /** Draws the pages one after the other. A newer run stops this one. */
+  const draw = async (wanted: File[], { format, dpi, range }: Settings, keep: Picture[]) => {
+    const own = ++run.current;
+    const live = () => run.current === own;
+    const failed: string[] = [];
     const canvas = document.createElement("canvas");
-    try {
-      const pdfjs = await loadPdfJs();
-      const arrayBuffer = await targetFile.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data: arrayBuffer, ...PDFJS_DOC_OPTIONS }).promise;
-      const renderedList: RenderedPage[] = [];
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        setProgressText(`Rendering page ${i} of ${pdf.numPages}...`);
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: dpi / 72 });
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        const ctx = canvas.getContext("2d");
-
-        if (ctx) {
-          await page.render({ canvasContext: ctx, viewport }).promise;
-
-          const mimeType = selectedFormat === "png" ? "image/png" : "image/jpeg";
-          const encoded = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob((b) => b ? resolve(b) : reject(new Error("This page is too large to export at the selected resolution.")), mimeType, 0.92);
-          });
-          const blob = await setImageDensity(encoded, dpi);
-
-          renderedList.push({
-            pageNumber: i,
-            objectUrl: URL.createObjectURL(blob),
-            blob,
-          });
+    let made = keep;
+    setErrors([]);
+    setDone(null);
+    setPictures(keep);
+    for (const file of wanted) {
+      let pdf: PDFDocumentProxy | null = null;
+      try {
+        setProgress({ name: file.name, page: 0, count: 0 });
+        const pdfjs = await loadPdfJs();
+        const opened: PDFDocumentProxy = (pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), ...PDFJS_DOC_OPTIONS }).promise);
+        const numbers = range.trim() ? parsePageRangeString(range, opened.numPages).map((index) => index + 1) : Array.from({ length: opened.numPages }, (_, i) => i + 1);
+        for (const [i, number] of numbers.entries()) {
+          if (!live()) return;
+          setProgress({ name: file.name, page: i + 1, count: numbers.length });
+          const page = await opened.getPage(number);
+          const natural = page.getViewport({ scale: dpi / 72 });
+          // Posters at 300 dpi can be larger than a browser can draw.
+          const scale = drawableSize(Math.round(natural.width), Math.round(natural.height)).width / Math.round(natural.width);
+          const viewport = scale < 1 ? page.getViewport({ scale: (dpi / 72) * scale }) : natural;
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
+          const encoded = await canvasBlob(canvas, `image/${format}`, 0.92);
+          page.cleanup();
+          if (!encoded) throw new Error("This page is too large to export at the selected resolution.");
+          const blob = await setImageDensity(encoded, Math.round(dpi * Math.min(1, scale)));
+          if (!live()) return;
+          const url = URL.createObjectURL(blob);
+          urls.current.push(url);
+          made = [...made, { file, page: number, name: `${baseName(file)}_page_${number}.${format === "png" ? "png" : "jpg"}`, url, blob }];
+          setPictures(made);
         }
+      } catch (reason) {
+        if (!live()) return;
+        failed.push(`${wanted.length > 1 ? `${file.name}: ` : ""}${messageOf(reason, "Failed to extract PDF pages as images.")}`);
+        setErrors([...failed]);
+      } finally {
+        void pdf?.loadingTask.destroy();
       }
-
-      setPages(renderedList);
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to extract PDF pages as images.";
-      setErrorMessage(msg);
-      setPages([]);
-    } finally {
-      canvas.width = 0;
-      canvas.height = 0;
-      if (pdf && typeof pdf.destroy === "function") {
-        pdf.destroy().catch(() => {});
-      }
-      setIsLoadingDoc(false);
-      setProgressText("");
     }
+    canvas.width = canvas.height = 0;
+    if (live()) setProgress(null);
   };
 
-  const handleFileSelected = (files: File[]) => {
-    const selected = files[0];
-    if (!selected) return;
-
-    setFile(selected);
-    renderPdfPages(selected, format, resolution);
+  const add = (more: File[]) => {
+    setFiles([...files, ...more]);
+    // Pages that are still being drawn start again together with the new files.
+    if (progress) {
+      freeUrls();
+      void draw([...files, ...more], settings, []);
+    } else void draw(more, settings, pictures);
+  };
+  const change = (part: Partial<Settings>) => {
+    const next = { ...settings, ...part };
+    if ((Object.keys(next) as (keyof Settings)[]).every((key) => next[key] === settings[key])) return;
+    setSettings(next);
+    freeUrls();
+    void draw(files, next, []);
+  };
+  const close = () => {
+    run.current++;
+    freeUrls();
+    setFiles([]);
+    setPictures([]);
+    setProgress(null);
+    setErrors([]);
+    setDone(null);
+    setRange("");
+    setSettings({ ...settings, range: "" });
   };
 
-  const handleFormatChange = (newFormat: "png" | "jpeg") => {
-    setFormat(newFormat);
-    if (file) {
-      renderPdfPages(file, newFormat, resolution);
-    }
-  };
-
-  const handleResolutionChange = (dpi: 150 | 300) => {
-    setResolution(dpi);
-    if (file) {
-      renderPdfPages(file, format, dpi);
-    }
-  };
-
-  const handleDownloadSinglePage = (page: RenderedPage) => {
-    if (!file) return;
-    const baseName = file.name.replace(/\.pdf$/i, "");
-    const fileName = `${baseName}_page_${page.pageNumber}.${
-      format === "png" ? "png" : "jpg"
-    }`;
-    downloadBlob(page.blob, fileName, page.blob.type);
-  };
-
-  const handleDownloadAllAsZip = async () => {
-    if (!file || pages.length === 0) return;
-
-    setIsZipping(true);
-    setErrorMessage(null);
-
+  const saveAll = async () => {
+    setPacking(true);
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      const baseName = file.name.replace(/\.pdf$/i, "");
-      const ext = format === "png" ? "png" : "jpg";
-
-      pages.forEach((page) => {
-        zip.file(`${baseName}_page_${page.pageNumber}.${ext}`, page.blob);
-      });
-
-      const zipBlob = await zip.generateAsync({ type: "blob" });
-      downloadBlob(zipBlob, `${baseName}_images.zip`, "application/zip");
-      setSuccessMessage(
-        `Success! Downloaded all ${pages.length} pages as a ZIP archive.`
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to compile ZIP archive.";
-      setErrorMessage(msg);
+      const { name, blob } = await packFiles(pictures, files.length > 1 ? "pdf_images.zip" : `${baseName(files[0])}_images.zip`);
+      downloadBlob(blob, name, blob.type || "application/zip");
+      setDone(fillDone(name));
+    } catch (reason) {
+      setErrors([messageOf(reason, "Failed to compile ZIP archive.")]);
     } finally {
-      setIsZipping(false);
+      setPacking(false);
     }
   };
-
-  const handleClear = () => {
-    pages.forEach((p) => URL.revokeObjectURL(p.objectUrl));
-    setFile(null);
-    setPages([]);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-  };
+  const fillDone = (name: string) => t.toolUi.convert.done.replace("{name}", name);
 
   return (
-    <ToolLayout toolId="pdfToImages"
+    <ToolLayout
+      toolId="pdfToImages"
       title="PDF to Images"
-      description="Convert every page of your PDF into high-resolution PNG or JPG images. Download single pages or all pages packaged as a ZIP file."
+      description="Convert the pages of your PDFs into sharp PNG or JPG images. Pick the pages and the resolution, then download single pages or a ZIP with all of them."
       faqs={[
         {
           question: "What is the difference between PNG and JPG for PDF exports?",
           answer:
-            "PNG provides lossless clarity, ideal for text, charts, and diagrams. JPG uses mild compression to reduce file size, making it better for photo-heavy documents.",
+            "PNG keeps every pixel, which is best for text, charts and diagrams. JPG makes smaller files, which is better for pages full of photos.",
+        },
+        {
+          question: "Which resolution should I choose?",
+          answer:
+            "150 DPI looks sharp on a screen and is fine for most uses. Choose 300 DPI for printing, or 72 DPI for small pictures that load fast on a website or in an email.",
+        },
+        {
+          question: "Can I convert only some pages, or several PDFs at once?",
+          answer:
+            "Yes. Type the pages you need, for example 1-3, 8, and only those become pictures. You can also add several PDFs. Their pages are saved together in one ZIP, named after each file.",
         },
         {
           question: "Can I download all pages at once?",
           answer:
-            "Yes! Click 'Download All as ZIP' to package every rendered page into a single archive directly inside your browser memory.",
+            "Yes. Click 'Download All as ZIP' to get every page in one archive. It is put together in your browser, so nothing is uploaded.",
         },
       ]}
     >
       <div className="space-y-6">
-        {!file && (
-          <FileDropzone
-            accept="application/pdf,.pdf"
-            multiple={false}
-            onFilesSelected={handleFileSelected}
-          />
-        )}
+        {files.length === 0 && <FileDropzone accept="application/pdf,.pdf" multiple onFilesSelected={add} />}
 
-        {isLoadingDoc && (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-12 text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
-            <Loader2 className="h-7 w-7 animate-spin text-rose-600" />
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              {progressText || "Rendering high-resolution page images..."}
-            </span>
-          </div>
-        )}
-
-        {file && !isLoadingDoc && (
-          <div className="space-y-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/60">
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-3 min-w-0">
+        {files.length > 0 && (
+          <Workspace>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-cyan-100 bg-cyan-50 text-cyan-600 dark:border-cyan-900/40 dark:bg-cyan-950/40 dark:text-cyan-400">
-                  <FileImage className="h-5 w-5" />
+                  {progress ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileImage className="h-5 w-5" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                    {file.name}
-                  </p>
-                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                    {pages.length} Pages Extracted
+                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{files.length > 1 ? `${files[0].name} + ${files.length - 1}` : files[0].name}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+                    {progress
+                      ? `${files.length > 1 ? `${progress.name} · ` : ""}${say("Page", "Page", "Página", "Страница", "الصفحة")} ${progress.page} / ${progress.count || "…"}`
+                      : `${say("Pictures", "Images", "Imágenes", "Картинок", "الصور")}: ${pictures.length}`}
                   </p>
                 </div>
               </div>
-
               <button
                 type="button"
-                onClick={handleClear}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors"
+                onClick={close}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>{t.common.remove}</span>
+                <X className="h-3.5 w-3.5" />
+                <span>{t.common.clear}</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <FileText className="h-3.5 w-3.5 text-rose-600" />
-                  <span>{t.toolUi.pdfToImages.format}</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleFormatChange("png")}
-                    className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      format === "png"
-                        ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
-                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                    }`}
-                  >
-                    PNG (Lossless)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFormatChange("jpeg")}
-                    className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      format === "jpeg"
-                        ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
-                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                    }`}
-                  >
-                    JPG (Compressed)
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Sliders className="h-3.5 w-3.5 text-rose-600" />
-                  <span>DPI Quality</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleResolutionChange(150)}
-                    className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      resolution === 150
-                        ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
-                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                    }`}
-                  >
-                    Standard (150 DPI)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleResolutionChange(300)}
-                    className={`rounded-lg py-2 px-3 text-xs font-semibold transition-all ${
-                      resolution === 300
-                        ? "border border-rose-600 bg-rose-50 text-rose-700 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-300 font-bold"
-                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
-                    }`}
-                  >
-                    High-Res (300 DPI)
-                  </button>
-                </div>
-              </div>
+            <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-3 dark:border-slate-800 dark:bg-slate-900">
+              <Choice
+                label={labels.format}
+                value={settings.format}
+                onChange={(format) => change({ format })}
+                options={[
+                  { value: "png", label: "PNG" },
+                  { value: "jpeg", label: "JPG" },
+                ]}
+              />
+              <Choice
+                label={say("Resolution (DPI)", "Résolution (DPI)", "Resolución (DPI)", "Разрешение (DPI)", "الدقة (DPI)")}
+                value={settings.dpi}
+                onChange={(dpi) => change({ dpi })}
+                options={[
+                  { value: 72, label: "72" },
+                  { value: 150, label: "150" },
+                  { value: 300, label: "300" },
+                ]}
+              />
+              <Field label={say("Pages", "Pages", "Páginas", "Страницы", "الصفحات")}>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    change({ range: range.trim() });
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={range}
+                    onChange={(e) => setRange(e.target.value)}
+                    onBlur={() => change({ range: range.trim() })}
+                    placeholder={say("All, or 1-3, 8", "Toutes, ou 1-3, 8", "Todas, o 1-3, 8", "Все или 1-3, 8", "الكل، أو 1-3, 8")}
+                    className={inputClass}
+                  />
+                </form>
+              </Field>
             </div>
+            <AddMore onFiles={add} label={say("Add more PDFs", "Ajouter des PDF", "Añadir más PDF", "Добавить ещё PDF", "إضافة ملفات PDF أخرى")} />
 
-            {errorMessage && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
+            {errors.map((text) => (
+              <ErrorNote key={text}>{text}</ErrorNote>
+            ))}
+            {done && <ToolSuccessAlert message={done} />}
 
-            {successMessage && (
-              <ToolSuccessAlert message={successMessage} />
-            )}
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-bold">
-                <span>Extracted Pages ({pages.length})</span>
-                <span className="font-mono text-[11px] text-slate-400">
-                  Click any page to download individually
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {pages.map((page) => (
-                  <div
-                    key={page.pageNumber}
-                    className="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white p-3 space-y-3 dark:border-slate-800 dark:bg-slate-950 shadow-2xs"
-                  >
-                    <div className="relative flex h-48 w-full items-center justify-center overflow-hidden rounded bg-slate-50 p-2 dark:bg-slate-900">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={page.objectUrl}
-                        alt={`Page ${page.pageNumber}`}
-                        className="max-h-full max-w-full object-contain rounded shadow-xs"
-                      />
-                      <span className="absolute bottom-1.5 left-1.5 rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[9px] text-white">
-                        P.{page.pageNumber}
-                      </span>
+            {pictures.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
+                {pictures.map(({ name, url, blob, file, page }) => (
+                  <li key={url} data-testid="picture" className="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950">
+                    <div className="relative flex h-44 items-center justify-center overflow-hidden rounded bg-slate-100 p-2 dark:bg-slate-900">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a picture made on this device */}
+                      <img src={url} alt={name} loading="lazy" decoding="async" className="max-h-full max-w-full object-contain shadow-sm" />
+                      <span className="absolute bottom-1.5 left-1.5 max-w-[90%] truncate rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-white">{files.length > 1 ? `${baseName(file)} · ${page}` : page}</span>
                     </div>
-
                     <button
                       type="button"
-                      onClick={() => handleDownloadSinglePage(page)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                      onClick={() => downloadBlob(blob, name, blob.type)}
+                      aria-label={`${t.common.download} ${name}`}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>{t.common.download}</span>
                     </button>
-                  </div>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            )}
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {pages.length} pages converted locally.
-              </span>
-
-              <button
-                type="button"
-                onClick={handleDownloadAllAsZip}
-                disabled={isZipping || pages.length === 0}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 disabled:opacity-40 transition-all"
-              >
-                {isZipping ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin text-white" />
-                    <span>{t.toolUi.pdfToImages.converting}</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="h-4 w-4 text-white" />
-                    <span>{t.toolUi.pdfToImages.downloadZip} ({pages.length})</span>
-                  </>
-                )}
-              </button>
+            <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+              <MainButton
+                icon={pictures.length > 1 ? Archive : Download}
+                label={pictures.length > 1 ? `${labels.downloadZip} (${pictures.length})` : t.common.download}
+                busy={packing || Boolean(progress)}
+                busyLabel={progress ? `${progress.page} / ${progress.count || "…"}` : labels.converting}
+                disabled={!pictures.length}
+                onClick={() => void saveAll()}
+              />
             </div>
-          </div>
+          </Workspace>
         )}
       </div>
     </ToolLayout>

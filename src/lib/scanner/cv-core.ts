@@ -1219,15 +1219,21 @@ function binarize(img: RGBAImage, lum: Uint8Array, illum: Illumination, offset: 
 
   const dark = clamp(offset / 40, -1, 1); // -1 lighter … +1 darker
   const ratio = 0.5 + 0.2 * dark;
-  const minContrast = Math.max(26, 6 * sigma) * (1 - 0.45 * dark);
   const rMin = Math.max(2, Math.round(Math.max(w, h) / 450));
   const localMin = minFilter(sm, w, h, rMin);
+  const localMean = boxBlur1(sm, w, h, Math.max(6, Math.round(Math.max(w, h) / 150)));
 
   const ink = new Uint8Array(n);
   const tone = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
+    const x = i % w;
+    if (x === 0) illum.row(i / w, bg);
     const contrast = M - localMin[i];
-    if (contrast < minContrast) {
+    // Brightening a dark corner brightens its noise too.
+    const minContrast = Math.max(26, 6 * sigma * clamp(illum.paper / Math.max(bg[x], floor), 1, 2.5)) * (1 - 0.45 * dark);
+    // On a light tint, like the head of a table, a mark has to stand out from the tint.
+    const tinted = localMin[i] > M * 0.72 && localMean[i] - localMin[i] < minContrast * 0.7;
+    if (contrast < minContrast || tinted) {
       tone[i] = 255;
       continue;
     }

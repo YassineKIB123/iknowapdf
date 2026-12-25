@@ -8,6 +8,8 @@
  * Output is re-encoded through a canvas, which also drops EXIF metadata such as GPS location.
  */
 
+import { canvasBlob } from "@/lib/background";
+
 const HEIC_TO_SRC = "/heic-to/1.6.7/heic-to.js";
 
 /** iOS Safari refuses canvases above ~16.7 MP; newer iPhones shoot 24–48 MP. */
@@ -94,10 +96,6 @@ export function heicOutputName(name: string, type: HeicOutputType): string {
   return `${base}.${type === "image/png" ? "png" : "jpg"}`;
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
-}
-
 async function encodeBitmap(bmp: ImageBitmap, w: number, h: number, opts: HeicConvertOptions): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -111,7 +109,7 @@ async function encodeBitmap(bmp: ImageBitmap, w: number, h: number, opts: HeicCo
     }
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bmp, 0, 0, w, h);
-    return await canvasToBlob(canvas, opts.type, opts.type === "image/jpeg" ? opts.quality ?? 0.92 : undefined);
+    return await canvasBlob(canvas, opts.type, opts.type === "image/jpeg" ? opts.quality ?? 0.92 : undefined);
   } finally {
     canvas.width = 0;
     canvas.height = 0;
