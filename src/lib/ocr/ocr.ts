@@ -178,6 +178,8 @@ export interface OcrLine {
   rowHeight?: number;
   /** Where the letters stand, in the middle of the line. */
   baseline?: number;
+  /** How much the baseline falls per pixel to the right: a scan is rarely quite straight. */
+  tilt?: number;
   /** In reading order. */
   words?: { text: string; x0: number; x1: number }[];
 }
@@ -217,7 +219,9 @@ export function createOcrSession(languages: OcrLanguage[], onLoad?: (progress: n
               return own && word.bbox ? [{ text: own, x0: word.bbox.x0, x1: word.bbox.x1 }] : [];
             });
             const baseline = line.baseline && (line.baseline.y0 + line.baseline.y1) / 2;
-            lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight, words, baseline: baseline && baseline > line.bbox.y0 && baseline < line.bbox.y1 + 4 ? baseline : undefined });
+            const usable = baseline !== undefined && baseline > line.bbox.y0 && baseline < line.bbox.y1 + 4;
+            const tilt = usable && line.baseline!.x1 > line.baseline!.x0 ? (line.baseline!.y1 - line.baseline!.y0) / (line.baseline!.x1 - line.baseline!.x0) : undefined;
+            lines.push({ text, ...line.bbox, paragraph, rowHeight: line.rowAttributes?.rowHeight, words, baseline: usable ? baseline : undefined, tilt });
           }
           paragraph++;
         }

@@ -39,7 +39,8 @@ import {
 import React, { useState, useEffect, useRef, createContext, useContext } from "react";
 import { BuyCoffeeButton } from "@/components/common/BuyCoffeeModal";
 import { useLanguage } from "@/context/LanguageContext";
-import { Translations } from "@/lib/i18n/translations";
+import type { MoreToolId, Translations } from "@/lib/i18n/translations";
+import { MORE_TOOLS, type MoreTool } from "@/components/tools/more-tools";
 import { getArticlesForTool } from "@/lib/blog/articles-lite";
 import { getLanguageHref, toolHref, POPULAR_BY_TOOL_PATH, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
 
@@ -80,7 +81,16 @@ export type SupportedToolId =
   | "unlockPdf"
   | "heicToJpg"
   | "imageToText"
-  | "organizePdf";
+  | "organizePdf"
+  | MoreToolId;
+
+export interface HowTo {
+  heading: string;
+  steps: { title: string; text: string }[];
+}
+
+/** Their files have nothing to do with the PDF engines the trust block talks about. */
+const PICTURE_TOOLS: SupportedToolId[] = ["resizeImage", "cropImage", "convertImage"];
 
 interface ToolLayoutProps {
   toolId?: SupportedToolId;
@@ -89,6 +99,8 @@ interface ToolLayoutProps {
   children: React.ReactNode;
   faqs?: FAQItem[];
   hideSeoMeta?: boolean;
+  /** The page's own steps, shown instead of the generic ones. */
+  howTo?: HowTo;
   /** Hide the generic 3-step "How it works" block (pages that render their own steps). */
   hideHowItWorks?: boolean;
   /** Hide how-it-works, trust and FAQ blocks (hub / directory pages). */
@@ -109,6 +121,7 @@ function getToolMeta(
   fallbackDesc: string
 ): { title: string; description: string } {
   if (!toolKey) return { title: fallbackTitle, description: fallbackDesc };
+  if (toolKey in t.moreTools) return { title: t.moreTools[toolKey as MoreToolId].title, description: t.moreTools[toolKey as MoreToolId].desc };
   switch (toolKey) {
     case "compress":
       return { title: t.tools.compressTitle, description: t.tools.compressDesc };
@@ -178,6 +191,7 @@ export function ToolLayout({
   children,
   faqs,
   hideSeoMeta = false,
+  howTo,
   hideHowItWorks = false,
   hideToolSections = false,
   afterTool,
@@ -216,6 +230,10 @@ export function ToolLayout({
     toolId && language !== "EN"
       ? getToolMeta(toolId, t, title, description)
       : { title, description };
+
+  const shortTitle = toolId && toolId in t.moreTools ? t.moreTools[toolId as MoreToolId].title : localizedTitle;
+  const showSpeed = toolId !== "ocrPdf"; // Text recognition takes minutes, not seconds.
+  const showFidelity = !toolId || !PICTURE_TOOLS.includes(toolId);
 
   const effectiveToolId = toolId || inferToolIdFromPathname(pathname);
   const relatedGuides = getArticlesForTool(effectiveToolId, 3);
@@ -273,6 +291,23 @@ export function ToolLayout({
       setTimeout(() => setCopiedLink(false), 2000);
     }
   };
+
+  const moreInMenu = (category: MoreTool["category"]) =>
+    MORE_TOOLS.filter((tool) => tool.category === category).map(({ id, href, icon: Icon, color }) => (
+      <Link
+        key={id}
+        href={toolUrl(href)}
+        onClick={() => setIsMegaMenuOpen(false)}
+        className="flex items-center gap-2.5 rounded-lg p-2 text-slate-700 hover:bg-slate-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+      >
+        <Icon className={`h-4 w-4 shrink-0 ${color.menu}`} />
+        <span className="font-semibold text-xs">{t.moreTools[id].title}</span>
+      </Link>
+    ));
+  const moreInFooter = (category: MoreTool["category"]) =>
+    MORE_TOOLS.filter((tool) => tool.category === category).map(({ id, href }) => (
+      <li key={id}><Link href={toolUrl(href)} className="hover:text-rose-600">{t.moreTools[id].title}</Link></li>
+    ));
 
   const canonicalUrl = `https://iknowapdf.lol${pathname === "/" ? "" : pathname}`;
 
@@ -463,6 +498,7 @@ export function ToolLayout({
                             <RotateCw className="h-4 w-4 text-amber-500" />
                             <span className="font-semibold text-xs">{t.tools.rotateTitle}</span>
                           </Link>
+                          {moreInMenu("organize")}
                         </div>
                       </div>
 
@@ -511,6 +547,7 @@ export function ToolLayout({
                             <FileImage className="h-4 w-4 text-sky-500" />
                             <span className="font-semibold text-xs">{t.site.heicToJpg}</span>
                           </Link>
+                          {moreInMenu("convert")}
                           <Link
                             href="/pdf-tools"
                             onClick={() => setIsMegaMenuOpen(false)}
@@ -591,6 +628,7 @@ export function ToolLayout({
                             <ArrowDownUp className="h-4 w-4 text-blue-500" />
                             <span className="font-semibold text-xs">{t.site.organizePdf}</span>
                           </Link>
+                          {moreInMenu("scan_edit")}
                         </div>
                       </div>
                     </div>
@@ -756,7 +794,7 @@ export function ToolLayout({
           {!hideHowItWorks && !hideToolSections && (
           <section className="mt-12 rounded-2xl border border-slate-200 bg-slate-50/60 p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900/40">
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mb-6">
-              {t.howItWorks.titleTemplate.replace("{tool}", localizedTitle)}
+              {howTo ? howTo.heading : t.howItWorks.titleTemplate.replace("{tool}", localizedTitle)}
             </h2>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
@@ -765,10 +803,10 @@ export function ToolLayout({
                   <Upload className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {t.howItWorks.step1Title}
+                  {howTo ? `1. ${howTo.steps[0].title}` : t.howItWorks.step1Title}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {t.howItWorks.step1Desc}
+                  {howTo ? howTo.steps[0].text : t.howItWorks.step1Desc}
                 </p>
               </div>
 
@@ -777,10 +815,10 @@ export function ToolLayout({
                   <Cpu className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {t.howItWorks.step2Title}
+                  {howTo ? `2. ${howTo.steps[1].title}` : t.howItWorks.step2Title}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {t.howItWorks.step2Desc}
+                  {howTo ? howTo.steps[1].text : t.howItWorks.step2Desc}
                 </p>
               </div>
 
@@ -789,10 +827,10 @@ export function ToolLayout({
                   <Download className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {t.howItWorks.step3Title}
+                  {howTo ? `3. ${howTo.steps[2].title}` : t.howItWorks.step3Title}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {t.howItWorks.step3Desc}
+                  {howTo ? howTo.steps[2].text : t.howItWorks.step3Desc}
                 </p>
               </div>
             </div>
@@ -804,14 +842,14 @@ export function ToolLayout({
           <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xs dark:border-slate-800 dark:bg-slate-900/50 space-y-6">
             <div className="space-y-2">
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t.toolTrust.whyChooseTemplate.replace("{tool}", localizedTitle)}
+                {t.toolTrust.whyChooseTemplate.replace("{tool}", shortTitle)}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 {t.toolTrust.whyChooseDesc}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            <div className={`grid grid-cols-1 gap-4 pt-2 ${showSpeed && showFidelity ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                   <Lock className="h-4 w-4 text-rose-600" />
@@ -822,6 +860,7 @@ export function ToolLayout({
                 </p>
               </div>
 
+              {showSpeed && (
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                   <Zap className="h-4 w-4 text-amber-500" />
@@ -831,7 +870,9 @@ export function ToolLayout({
                   {t.toolTrust.zeroWaitDesc}
                 </p>
               </div>
+              )}
 
+              {showFidelity && (
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -841,6 +882,7 @@ export function ToolLayout({
                   {t.toolTrust.fidelityDesc}
                 </p>
               </div>
+              )}
             </div>
           </section>
           )}
@@ -851,7 +893,7 @@ export function ToolLayout({
             <div className="flex items-center gap-2 mb-6">
               <HelpCircle className="h-5 w-5 text-rose-600" />
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t.faq.headingTemplate.replace("{tool}", localizedTitle)}
+                {t.faq.headingTemplate.replace("{tool}", shortTitle)}
               </h2>
             </div>
 
@@ -958,6 +1000,7 @@ export function ToolLayout({
                 <li><Link href={toolUrl("/tools/rotate-pdf")} className="hover:text-rose-600">{t.tools.rotateTitle}</Link></li>
                 <li><Link href={toolUrl("/tools/organize-pdf")} className="hover:text-rose-600">{t.site.organizePdf}</Link></li>
                 <li><Link href={toolUrl("/tools/watermark-pdf")} className="hover:text-rose-600">{t.tools.watermarkTitle}</Link></li>
+                {moreInFooter("organize")}
               </ul>
             </div>
 
@@ -971,6 +1014,7 @@ export function ToolLayout({
                 <li><Link href={toolUrl("/tools/pdf-to-images")} className="hover:text-rose-600">{t.tools.pdfToImagesTitle}</Link></li>
                 <li><Link href={toolUrl("/tools/compress-image")} className="hover:text-rose-600">{t.site.compressImage}</Link></li>
                 <li><Link href={toolUrl("/tools/heic-to-jpg")} className="hover:text-rose-600">{t.site.heicToJpg}</Link></li>
+                {moreInFooter("convert")}
                 <li><Link href="/pdf-tools" className="hover:text-rose-600 font-semibold">{t.site.allTools}</Link></li>
               </ul>
             </div>
@@ -986,6 +1030,7 @@ export function ToolLayout({
                 <li><Link href={toolUrl("/tools/sanitize-pdf")} className="hover:text-rose-600">{t.tools.sanitizeTitle}</Link></li>
                 <li><Link href={toolUrl("/tools/unlock-pdf")} className="hover:text-rose-600">{t.site.unlockPdf}</Link></li>
                 <li><Link href={toolUrl("/tools/image-to-text")} className="hover:text-rose-600">{t.site.imageToText}</Link></li>
+                {moreInFooter("scan_edit")}
               </ul>
             </div>
           </div>

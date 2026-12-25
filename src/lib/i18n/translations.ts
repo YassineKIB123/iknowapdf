@@ -1,6 +1,23 @@
 export type Language = "EN" | "FR" | "ES" | "RU" | "AR";
 
+/** Tools of `src/components/tools/more-tools.ts`. */
+export type MoreToolId =
+  | "protectPdf"
+  | "redactPdf"
+  | "ocrPdf"
+  | "comparePdf"
+  | "pageNumbers"
+  | "cropPdf"
+  | "repairPdf"
+  | "flattenPdf"
+  | "grayscalePdf"
+  | "extractImages"
+  | "resizeImage"
+  | "cropImage"
+  | "convertImage";
+
 export interface Translations {
+  moreTools: Record<MoreToolId, { title: string; desc: string }>;
   site: {
     guides: string;
     relatedGuides: string;
@@ -431,6 +448,21 @@ export interface Translations {
 
 export const DICTIONARY: Record<Language, Translations> = {
   EN: {
+    moreTools: {
+      protectPdf: { title: 'Protect PDF', desc: 'Add a password to a PDF, or block printing, copying and editing.' },
+      redactPdf: { title: 'Redact PDF', desc: 'Black out names, numbers and other text so that it is really removed.' },
+      ocrPdf: { title: 'OCR PDF', desc: 'Make a scanned PDF searchable, so its text can be selected and copied.' },
+      comparePdf: { title: 'Compare PDF', desc: 'See what changed between two versions of a PDF.' },
+      pageNumbers: { title: 'Add page numbers', desc: 'Number the pages of a PDF, with your own position, style and first number.' },
+      cropPdf: { title: 'Crop PDF', desc: 'Cut the margins of PDF pages by dragging a box.' },
+      repairPdf: { title: 'Repair PDF', desc: 'Rebuild a damaged PDF that won\'t open.' },
+      flattenPdf: { title: 'Flatten PDF', desc: 'Make form fields, comments and stamps a fixed part of the page.' },
+      grayscalePdf: { title: 'Grayscale PDF', desc: 'Turn a color PDF into black, white and gray to save ink.' },
+      extractImages: { title: 'Extract images from PDF', desc: 'Save the pictures inside a PDF in their original quality.' },
+      resizeImage: { title: 'Resize image', desc: 'Change the size of photos in pixels, centimeters or percent.' },
+      cropImage: { title: 'Crop image', desc: 'Crop, rotate and flip a photo, or cut it into a circle.' },
+      convertImage: { title: 'Convert image', desc: 'Turn HEIC, WebP, AVIF, PNG and other pictures into JPG, PNG or WebP.' },
+    },
     site: {
       guides: 'Guides',
       relatedGuides: 'Related guides',
@@ -880,6 +912,21 @@ export const DICTIONARY: Record<Language, Translations> = {
   }
 },
   FR: {
+    moreTools: {
+      protectPdf: { title: 'Protéger un PDF', desc: 'Ajoutez un mot de passe à un PDF, ou bloquez l\'impression, la copie et la modification.' },
+      redactPdf: { title: 'Caviarder un PDF', desc: 'Masquez en noir des noms, des numéros ou du texte, qui sont vraiment supprimés.' },
+      ocrPdf: { title: 'OCR PDF', desc: 'Rendez un PDF scanné consultable : son texte peut être sélectionné et copié.' },
+      comparePdf: { title: 'Comparer des PDF', desc: 'Voyez ce qui a changé entre deux versions d\'un PDF.' },
+      pageNumbers: { title: 'Numéroter les pages', desc: 'Numérotez les pages d\'un PDF, avec la position, le style et le premier numéro de votre choix.' },
+      cropPdf: { title: 'Rogner un PDF', desc: 'Coupez les marges des pages d\'un PDF en déplaçant un cadre.' },
+      repairPdf: { title: 'Réparer un PDF', desc: 'Reconstruisez un PDF endommagé qui ne s\'ouvre plus.' },
+      flattenPdf: { title: 'Aplatir un PDF', desc: 'Intégrez définitivement à la page les champs de formulaire, commentaires et tampons.' },
+      grayscalePdf: { title: 'PDF en niveaux de gris', desc: 'Passez un PDF en couleur en noir, blanc et gris pour économiser l\'encre.' },
+      extractImages: { title: 'Extraire les images d\'un PDF', desc: 'Enregistrez les images d\'un PDF dans leur qualité d\'origine.' },
+      resizeImage: { title: 'Redimensionner une image', desc: 'Changez la taille de vos photos en pixels, en centimètres ou en pourcentage.' },
+      cropImage: { title: 'Rogner une image', desc: 'Rognez, pivotez ou retournez une photo, ou découpez-la en cercle.' },
+      convertImage: { title: 'Convertir une image', desc: 'Transformez HEIC, WebP, AVIF, PNG et d\'autres images en JPG, PNG ou WebP.' },
+    },
     site: {
       guides: 'Guides',
       relatedGuides: 'Guides associés',
@@ -1329,6 +1376,21 @@ export const DICTIONARY: Record<Language, Translations> = {
   }
 },
   ES: {
+    moreTools: {
+      protectPdf: { title: 'Proteger PDF', desc: 'Añade una contraseña a un PDF o bloquea la impresión, la copia y la edición.' },
+      redactPdf: { title: 'Censurar PDF', desc: 'Tacha en negro nombres, números y otros textos, que se eliminan de verdad.' },
+      ocrPdf: { title: 'OCR PDF', desc: 'Haz que un PDF escaneado permita buscar, seleccionar y copiar su texto.' },
+      comparePdf: { title: 'Comparar PDF', desc: 'Mira qué ha cambiado entre dos versiones de un PDF.' },
+      pageNumbers: { title: 'Numerar páginas', desc: 'Numera las páginas de un PDF con la posición, el estilo y el número inicial que quieras.' },
+      cropPdf: { title: 'Recortar PDF', desc: 'Recorta los márgenes de las páginas de un PDF arrastrando un recuadro.' },
+      repairPdf: { title: 'Reparar PDF', desc: 'Reconstruye un PDF dañado que no se abre.' },
+      flattenPdf: { title: 'Acoplar PDF', desc: 'Convierte campos de formulario, comentarios y sellos en parte fija de la página.' },
+      grayscalePdf: { title: 'PDF en escala de grises', desc: 'Pasa un PDF en color a blanco, negro y gris para ahorrar tinta.' },
+      extractImages: { title: 'Extraer imágenes de un PDF', desc: 'Guarda las imágenes de un PDF con su calidad original.' },
+      resizeImage: { title: 'Cambiar tamaño de imagen', desc: 'Cambia el tamaño de tus fotos en píxeles, centímetros o porcentaje.' },
+      cropImage: { title: 'Recortar imagen', desc: 'Recorta, gira o voltea una foto, o córtala en círculo.' },
+      convertImage: { title: 'Convertir imagen', desc: 'Convierte HEIC, WebP, AVIF, PNG y otras imágenes a JPG, PNG o WebP.' },
+    },
     site: {
       guides: 'Guías',
       relatedGuides: 'Guías relacionadas',
@@ -1778,6 +1840,21 @@ export const DICTIONARY: Record<Language, Translations> = {
   }
 },
   RU: {
+    moreTools: {
+      protectPdf: { title: 'Защитить PDF', desc: 'Поставьте пароль на PDF или запретите печать, копирование и редактирование.' },
+      redactPdf: { title: 'Скрыть данные в PDF', desc: 'Закрасьте имена, номера и другой текст: он действительно удаляется из файла.' },
+      ocrPdf: { title: 'OCR PDF', desc: 'Сделайте отсканированный PDF доступным для поиска, выделения и копирования текста.' },
+      comparePdf: { title: 'Сравнить PDF', desc: 'Посмотрите, что изменилось между двумя версиями PDF.' },
+      pageNumbers: { title: 'Нумерация страниц', desc: 'Пронумеруйте страницы PDF: положение, стиль и первый номер выбираете вы.' },
+      cropPdf: { title: 'Обрезать PDF', desc: 'Обрежьте поля страниц PDF, перетаскивая рамку.' },
+      repairPdf: { title: 'Восстановить PDF', desc: 'Соберите заново повреждённый PDF, который не открывается.' },
+      flattenPdf: { title: 'Свести PDF', desc: 'Сделайте поля форм, комментарии и штампы неизменяемой частью страницы.' },
+      grayscalePdf: { title: 'PDF в оттенках серого', desc: 'Переведите цветной PDF в чёрно-белый, чтобы сэкономить чернила.' },
+      extractImages: { title: 'Извлечь изображения из PDF', desc: 'Сохраните картинки из PDF в исходном качестве.' },
+      resizeImage: { title: 'Изменить размер изображения', desc: 'Меняйте размер фото в пикселях, сантиметрах или процентах.' },
+      cropImage: { title: 'Обрезать изображение', desc: 'Обрежьте, поверните или отразите фото либо вырежьте его кругом.' },
+      convertImage: { title: 'Конвертировать изображение', desc: 'Превратите HEIC, WebP, AVIF, PNG и другие картинки в JPG, PNG или WebP.' },
+    },
     site: {
       guides: 'Руководства',
       relatedGuides: 'Полезные руководства',
@@ -2227,6 +2304,21 @@ export const DICTIONARY: Record<Language, Translations> = {
   }
 },
   AR: {
+    moreTools: {
+      protectPdf: { title: 'حماية PDF', desc: 'أضف كلمة مرور إلى ملف PDF، أو امنع الطباعة والنسخ والتعديل.' },
+      redactPdf: { title: 'حجب بيانات PDF', desc: 'غطِّ الأسماء والأرقام والنصوص بالأسود مع حذفها فعليًا من الملف.' },
+      ocrPdf: { title: 'التعرف على النص في PDF', desc: 'اجعل ملف PDF الممسوح ضوئيًا قابلًا للبحث وتحديد النص ونسخه.' },
+      comparePdf: { title: 'مقارنة PDF', desc: 'اعرف ما الذي تغيّر بين نسختين من ملف PDF.' },
+      pageNumbers: { title: 'ترقيم الصفحات', desc: 'رقّم صفحات PDF مع اختيار الموضع والشكل ورقم البداية.' },
+      cropPdf: { title: 'قص صفحات PDF', desc: 'اقتطع هوامش صفحات PDF بسحب إطار.' },
+      repairPdf: { title: 'إصلاح PDF', desc: 'أعد بناء ملف PDF تالف لا يفتح.' },
+      flattenPdf: { title: 'تسطيح PDF', desc: 'اجعل حقول النماذج والتعليقات والأختام جزءًا ثابتًا من الصفحة.' },
+      grayscalePdf: { title: 'PDF بتدرج الرمادي', desc: 'حوّل ملف PDF الملون إلى الأبيض والأسود والرمادي لتوفير الحبر.' },
+      extractImages: { title: 'استخراج الصور من PDF', desc: 'احفظ الصور الموجودة داخل PDF بجودتها الأصلية.' },
+      resizeImage: { title: 'تغيير حجم الصورة', desc: 'غيّر حجم الصور بالبكسل أو السنتيمتر أو النسبة المئوية.' },
+      cropImage: { title: 'قص الصورة', desc: 'قص الصورة أو دوّرها أو اقلبها، أو قصها على شكل دائرة.' },
+      convertImage: { title: 'تحويل الصور', desc: 'حوّل صور HEIC وWebP وAVIF وPNG وغيرها إلى JPG أو PNG أو WebP.' },
+    },
     site: {
       guides: 'الأدلة',
       relatedGuides: 'أدلة ذات صلة',

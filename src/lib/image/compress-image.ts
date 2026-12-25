@@ -137,7 +137,7 @@ function decodeWithImgElement(file: File | Blob): Promise<DecodedImage> {
   });
 }
 
-async function decodeImage(file: File | Blob): Promise<DecodedImage> {
+export async function decodeImage(file: File | Blob): Promise<DecodedImage> {
   if (looksLikeHeic(file)) {
     // Native decoder first (Safari), otherwise libheif/WebAssembly — works in every browser.
     try {

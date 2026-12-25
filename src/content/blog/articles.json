@@ -451,14 +451,14 @@
         "Security"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-12-23",
+      "updatedAt": "2026-12-25",
       "authorId": "yassine-k",
       "toolCta": {
-        "toolId": "edit",
-        "title": "Edit & White Out PDF Text",
-        "description": "Delete text in place or cover areas with whiteout. The words are taken out of the page, not just hidden.",
-        "buttonText": "Open PDF Editor",
-        "href": "/tools/edit-pdf",
+        "toolId": "redactPdf",
+        "title": "Black Out Text for Good",
+        "description": "Click words, drag boxes or type a name. What is under the boxes is taken out of the file, and the result is checked.",
+        "buttonText": "Open Redact PDF",
+        "href": "/tools/redact-pdf",
         "highlightText": "Removes the text itself"
       },
       "blocks": [
@@ -490,40 +490,40 @@
         {
           "type": "heading2",
           "id": "true-redaction-mechanics",
-          "text": "How the iKnowAPDF Editor Removes the Underlying Text"
+          "text": "How iKnowAPDF Removes the Underlying Text"
         },
         {
           "type": "paragraph",
-          "text": "When you delete a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the text operators that drew those words are taken out of the page's content. Parts of pictures under a whiteout box, such as a scanned page, are erased too. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the editor names the page after saving."
+          "text": "[Redact PDF](/tools/redact-pdf) takes the text operators that drew the words under each box out of the page's content. Parts of pictures under a box, such as a scanned page, are painted over in the picture itself, and links, comments and form fields there are removed. Then it opens the new file and checks that no text is left under the boxes. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the tool names the page. The [PDF Editor](/tools/edit-pdf) works the same way when you delete a line or use whiteout."
         },
         {
           "type": "step",
           "number": 1,
-          "title": "Open the Document in the PDF Editor",
-          "text": "Load your PDF into the [PDF Editor](/tools/edit-pdf). Text lines on the page become editable."
+          "title": "Open the Document in Redact PDF",
+          "text": "Load your PDF into [Redact PDF](/tools/redact-pdf). For a scan, run [OCR PDF](/tools/ocr-pdf) first if you want to find words by typing them."
         },
         {
           "type": "step",
           "number": 2,
-          "title": "Delete the Text or Apply Whiteout",
-          "text": "Click the sensitive line and delete it (or overwrite it with '[REDACTED]'), or use the Whiteout tool to cover any region."
+          "title": "Mark What Has to Go",
+          "text": "Click a word, drag a box over an area, or type a name to mark every place it appears. The tool can also look for e-mail addresses, phone numbers and card numbers. Check every page yourself: a search only finds what is written the way you typed it."
         },
         {
           "type": "step",
           "number": 3,
-          "title": "Apply Changes, Then Clean Metadata",
-          "text": "Export the PDF, then run it through the [PDF Sanitizer](/tools/sanitize-pdf) to clear document-level metadata such as the title and author, and repeat the copy test."
+          "title": "Save, Then Repeat the Copy Test",
+          "text": "Leave 'Clean hidden information' on, so the title, author, other properties and attached files are deleted as well. Download the new file, open it and do the copy test above."
         },
         {
           "type": "toolCta",
-          "toolId": "edit"
+          "toolId": "redactPdf"
         },
         {
           "type": "faq",
           "items": [
             {
-              "question": "Can someone copy text that I deleted in the iKnowAPDF Editor?",
-              "answer": "No. The deleted words are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
+              "question": "Can someone copy text that I redacted with iKnowAPDF?",
+              "answer": "No. The words under the boxes are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
             },
             {
               "question": "What if my PDF has 50 pages and I only redact page 3?",
@@ -531,11 +531,11 @@
             },
             {
               "question": "Should I also sanitize metadata after redacting?",
-              "answer": "Yes. The document title, author, or XMP metadata may still contain sensitive names. Running the [PDF Sanitizer](/tools/sanitize-pdf) clears those document-level fields."
+              "answer": "Redact PDF does that by default, because the title, author or XMP metadata may contain the names you just removed. For a file you didn't redact, the [PDF Sanitizer](/tools/sanitize-pdf) clears those fields."
             },
             {
               "question": "Is my unredacted file uploaded to a server?",
-              "answer": "No. The PDF Editor and PDF Sanitizer process files in your browser."
+              "answer": "No. Redact PDF, the PDF Editor and the PDF Sanitizer process files in your browser."
             }
           ]
         }
@@ -1197,14 +1197,14 @@
         "Sanitize PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-12-23",
+      "updatedAt": "2026-12-25",
       "authorId": "yassine-k",
       "toolCta": {
-        "toolId": "sanitize",
-        "title": "Clean Hidden Metadata Before Encrypting",
-        "description": "Clear document metadata and old revisions in your browser, then encrypt the clean file with the tool of your choice.",
-        "buttonText": "Sanitize PDF First",
-        "href": "/tools/sanitize-pdf",
+        "toolId": "protectPdf",
+        "title": "Add an AES-256 Password in Your Browser",
+        "description": "Encrypt a PDF with a password, or block printing, copying and editing. The file and the password stay on your device.",
+        "buttonText": "Protect a PDF",
+        "href": "/tools/protect-pdf",
         "highlightText": "No uploads"
       },
       "blocks": [
@@ -1216,7 +1216,7 @@
           "type": "callout",
           "variant": "info",
           "title": "What iKnowAPDF Does and Doesn't Do",
-          "text": "iKnowAPDF can remove a password you know with [Unlock PDF](/tools/unlock-pdf), but it does not add passwords. Use it to clean the document first, then encrypt with a trusted desktop tool such as Adobe Acrobat, LibreOffice's PDF export, or qpdf."
+          "text": "[Protect PDF](/tools/protect-pdf) encrypts a file with AES-256 in your browser, and [Unlock PDF](/tools/unlock-pdf) removes a password you know. Neither the file nor the password is uploaded. iKnowAPDF can't open a file whose password nobody remembers, so keep the original or store the password safely."
         },
         {
           "type": "heading2",
@@ -1313,11 +1313,11 @@
           "type": "step",
           "number": 3,
           "title": "Encrypt the Clean File",
-          "text": "Add an AES-256 password with a trusted desktop tool (for example `qpdf --encrypt <user-pw> <owner-pw> 256 -- in.pdf out.pdf`), and share the password through a different channel than the file."
+          "text": "Open the clean file in [Protect PDF](/tools/protect-pdf) and set a long password. It uses AES-256 and encrypts the metadata too. On the command line, `qpdf --encrypt <user-pw> <owner-pw> 256 -- in.pdf out.pdf` does the same. Share the password through a different channel than the file."
         },
         {
           "type": "toolCta",
-          "toolId": "sanitize"
+          "toolId": "protectPdf"
         },
         {
           "type": "faq",
@@ -1732,15 +1732,15 @@
         "Searchable PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-12-23",
+      "updatedAt": "2026-12-25",
       "authorId": "yassine-k",
       "toolCta": {
-        "toolId": "scan",
-        "title": "Scan Paper Documents to a Clean PDF",
-        "description": "Capture pages with your camera or upload photos, crop and straighten them, and apply a black-and-white filter that makes OCR and compression work better.",
-        "buttonText": "Open Document Scanner",
-        "href": "/tools/scan",
-        "highlightText": "Camera stays on your device"
+        "toolId": "ocrPdf",
+        "title": "Make a Scanned PDF Searchable",
+        "description": "Recognize the text of a scan in your browser and get the same PDF back, with words you can search, select and copy.",
+        "buttonText": "Open OCR PDF",
+        "href": "/tools/ocr-pdf",
+        "highlightText": "No uploads"
       },
       "blocks": [
         {
@@ -1751,7 +1751,7 @@
           "type": "callout",
           "variant": "info",
           "title": "Does iKnowAPDF Do OCR?",
-          "text": "Yes. [Image to Text (OCR)](/tools/image-to-text) reads the text in images, screenshots and scanned PDFs inside your browser with Tesseract, so the file is never uploaded. It gives you plain text to copy or save; it does not turn a scan into a searchable PDF. For that, see the desktop options below."
+          "text": "Yes, inside your browser with Tesseract, so the file is never uploaded. [OCR PDF](/tools/ocr-pdf) turns a scan into a searchable PDF that looks the same. [Image to Text (OCR)](/tools/image-to-text) gives you the plain text of images, screenshots and scanned PDFs to copy or save."
         },
         {
           "type": "heading2",
@@ -1789,6 +1789,7 @@
           "ordered": false,
           "items": [
             "Built into your devices: Recent versions of iOS, macOS (Live Text), Android and Windows (Snipping Tool's text actions) can recognize text in images on-device.",
+            "In the browser: [OCR PDF](/tools/ocr-pdf) adds the searchable text layer on your own device, with nothing to install. A long document takes a few minutes.",
             "Desktop software: OCRmyPDF (free, uses Tesseract) adds a searchable text layer to existing PDFs on your own computer; Adobe Acrobat and other desktop editors also include OCR.",
             "Cloud OCR: Often the most accurate on difficult scans, but it means uploading the document — read the provider's retention and training policies first."
           ]
@@ -1808,7 +1809,7 @@
           "type": "step",
           "number": 2,
           "title": "Run OCR with a Tool You Trust",
-          "text": "[Image to Text (OCR)](/tools/image-to-text) reads the page in your browser and gives you the text to copy or save. To embed a searchable text layer in the PDF itself, use one of the desktop options above."
+          "text": "[OCR PDF](/tools/ocr-pdf) puts a searchable text layer into the PDF itself. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads the page and gives you the text to copy or save."
         },
         {
           "type": "step",
@@ -1818,7 +1819,7 @@
         },
         {
           "type": "toolCta",
-          "toolId": "scan"
+          "toolId": "ocrPdf"
         },
         {
           "type": "faq",
@@ -1829,7 +1830,7 @@
             },
             {
               "question": "Why can't I select text in my scanned PDF?",
-              "answer": "Because the page is just an image. It needs OCR to add a text layer. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
+              "answer": "Because the page is just an image. It needs OCR to add a text layer, which [OCR PDF](/tools/ocr-pdf) does in your browser. If you only need the words, [Image to Text (OCR)](/tools/image-to-text) reads them for you."
             },
             {
               "question": "Which languages can OCR handle?",
@@ -1976,14 +1977,14 @@
         "Sanitize PDF"
       ],
       "publishedAt": "2026-10-25",
-      "updatedAt": "2026-12-23",
+      "updatedAt": "2026-12-25",
       "authorId": "yassine-k",
       "toolCta": {
-        "toolId": "sanitize",
-        "title": "Flatten PDF Form Fields Locally",
-        "description": "Bake filled-in form fields into the page content in your browser, and clear document metadata at the same time.",
-        "buttonText": "Flatten PDF Forms",
-        "href": "/tools/sanitize-pdf",
+        "toolId": "flattenPdf",
+        "title": "Flatten a PDF Form in Your Browser",
+        "description": "Make filled-in fields, comments, stamps and drawings part of the page. The text stays selectable.",
+        "buttonText": "Flatten a PDF",
+        "href": "/tools/flatten-pdf",
         "highlightText": "No uploads"
       },
       "blocks": [
@@ -2029,14 +2030,14 @@
         {
           "type": "step",
           "number": 1,
-          "title": "Open the Completed Form in the Sanitizer",
-          "text": "Drop your filled PDF into [Sanitize PDF](/tools/sanitize-pdf)."
+          "title": "Open the Completed Form in Flatten PDF",
+          "text": "Drop your filled PDF into [Flatten PDF](/tools/flatten-pdf)."
         },
         {
           "type": "step",
           "number": 2,
-          "title": "Enable Form Flattening",
-          "text": "Turn on the option to flatten interactive form fields (it is switched on automatically when the file contains fields)."
+          "title": "Choose What to Flatten",
+          "text": "Keep form fields and comments selected, or only one of them. If you also want the author, title and other metadata removed, [Sanitize PDF](/tools/sanitize-pdf) can flatten the fields and clean the file in one go."
         },
         {
           "type": "step",
@@ -2046,7 +2047,7 @@
         },
         {
           "type": "toolCta",
-          "toolId": "sanitize"
+          "toolId": "flattenPdf"
         },
         {
           "type": "faq",

@@ -20,7 +20,17 @@ Most free PDF sites upload your document to their server to process it. That is 
 | Edit PDF | `/tools/edit-pdf` | Change existing text, add text, images, shapes, highlights and whiteout |
 | Sign PDF | `/tools/sign-pdf` | Drawn, typed or image signatures, date stamps |
 | Watermark PDF | `/tools/watermark-pdf` | Text watermarks and page numbers |
+| Add page numbers | `/tools/add-page-numbers` | Position, style, first number, page ranges, Bates numbers |
+| Crop PDF | `/tools/crop-pdf` | Crop with a box or trim white margins, optionally deleting what is cut off |
+| Protect PDF | `/tools/protect-pdf` | Password with AES-256, or block printing, copying and editing |
 | Unlock PDF | `/tools/unlock-pdf` | Remove owner restrictions with qpdf (WebAssembly) |
+| Redact PDF | `/tools/redact-pdf` | Black out words, pictures and areas, removed from the file and checked |
+| Compare PDF | `/tools/compare-pdf` | Word changes and visual differences between two versions |
+| OCR PDF | `/tools/ocr-pdf` | Searchable text layer for scanned pages |
+| Flatten PDF | `/tools/flatten-pdf` | Form fields, comments and stamps become part of the page |
+| Grayscale PDF | `/tools/grayscale-pdf` | Colors to gray, text stays text |
+| Repair PDF | `/tools/repair-pdf` | Rebuild PDFs that don't open, find lost pages |
+| Extract images | `/tools/extract-images` | Pictures inside a PDF in original quality |
 | Sanitize PDF | `/tools/sanitize-pdf` | Inspect and strip hidden metadata |
 | Scan to PDF | `/tools/scan` | Camera capture, edge detection, perspective correction |
 | Convert | `/tools/convert` | Word, Excel, PowerPoint, text and images to and from PDF, with OCR for scanned pages |
@@ -29,11 +39,14 @@ Most free PDF sites upload your document to their server to process it. That is 
 | Image to text (OCR) | `/tools/image-to-text` | Tesseract OCR in the browser |
 | HEIC to JPG / PDF | `/tools/heic-to-jpg`, `/tools/heic-to-pdf` | Convert iPhone photos |
 | Compress image | `/tools/compress-image` | Resize and re-encode images |
+| Resize image | `/tools/resize-image` | Pixels, percent, cm or inches, many at once |
+| Crop image | `/tools/crop-image` | Free or fixed shapes, exact pixels, circle |
+| Convert image | `/tools/convert-image` | HEIC, WebP, AVIF, SVG and more to JPG, PNG, WebP or ICO |
 
 ## How it works
 
 - Next.js 16 static export (`out/`), no backend for file processing.
-- PDF work: [pdf-lib](https://github.com/Hopding/pdf-lib) for editing, [PDF.js](https://github.com/mozilla/pdf.js) for rendering, [qpdf](https://github.com/qpdf/qpdf) compiled to WebAssembly for unlocking.
+- PDF work: [pdf-lib](https://github.com/Hopding/pdf-lib) for editing, [PDF.js](https://github.com/mozilla/pdf.js) for rendering, [qpdf](https://github.com/qpdf/qpdf) compiled to WebAssembly for passwords and repair.
 - OCR: [Tesseract](https://github.com/tesseract-ocr/tesseract) WebAssembly build, self-hosted in `public/tesseract`.
 - Office formats: own readers and writers in `src/lib/pdf/office` and `src/lib/pdf/layout`, on top of `jszip` and `xlsx`.
 - Hosting: Cloudflare Workers static assets (`wrangler.jsonc`). The only Worker route is `/rx/*`, an analytics proxy.

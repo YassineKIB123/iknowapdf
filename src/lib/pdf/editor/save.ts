@@ -163,7 +163,12 @@ class PageAnnotations {
   private remove(entry: PDFObject, dict: PDFDict) {
     const annots = this.page.node.Annots();
     if (!annots) return;
-    this.page.node.set(this.name("Annots"), this.doc.context.obj(annots.asArray().filter((e) => e !== entry)));
+    // The window of a comment and the answers to it still hold its text.
+    const belongs = (e: PDFObject) => {
+      const other = e instanceof PDFRef ? this.doc.context.lookup(e) : e;
+      return other instanceof PDFDict && entry instanceof PDFRef && ["Parent", "IRT"].some((key) => other.get(this.name(key)) === entry);
+    };
+    this.page.node.set(this.name("Annots"), this.doc.context.obj(annots.asArray().filter((e) => e !== entry && !belongs(e))));
     if (dict.lookupMaybe(this.name("Subtype"), PDFName) !== this.name("Widget") || !(entry instanceof PDFRef)) return;
     // A form field also hangs in the form's own list.
     const parent = dict.lookupMaybe(this.name("Parent"), PDFDict);

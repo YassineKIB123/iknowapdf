@@ -104,6 +104,10 @@ const TOOL_FILES: Record<string, { opens: string[]; several?: boolean }> = {
   "/tools/image-to-text": { opens: [...PICTURES, "pdf"], several: true },
   "/tools/convert": { opens: CONVERTIBLE },
   "/tools/merge-pdf": { opens: ["pdf"], several: true },
+  "/tools/compare-pdf": { opens: ["pdf"], several: true },
+  "/tools/resize-image": { opens: [...PICTURES, "svg"], several: true },
+  "/tools/crop-image": { opens: [...PICTURES, "svg"] },
+  "/tools/convert-image": { opens: [...PICTURES, "svg"], several: true },
 };
 const PDF_ONLY = { opens: ["pdf"], several: false };
 

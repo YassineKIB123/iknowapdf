@@ -29,7 +29,7 @@
     "description": "The difference between drawing a box over text and actually removing it from the PDF, plus a quick test to check whether a redaction worked.",
     "category": "security",
     "publishedAt": "2026-10-25",
-    "toolId": "edit"
+    "toolId": "redactPdf"
   },
   {
     "slug": "pdf-compression-lossless-lossy-guide",
@@ -77,7 +77,7 @@
     "description": "How PDF encryption evolved from 40-bit RC4 to AES-256, why metadata can stay readable in a locked PDF, and why to clean a file before encrypting it.",
     "category": "legal",
     "publishedAt": "2026-10-25",
-    "toolId": "sanitize"
+    "toolId": "protectPdf"
   },
   {
     "slug": "fix-encrypted-permissions-restricted-pdf",
@@ -109,7 +109,7 @@
     "description": "How OCR turns scanned pages into searchable text, how invisible text layers work in PDFs, and how to run OCR without exposing sensitive documents.",
     "category": "archiving",
     "publishedAt": "2026-10-25",
-    "toolId": "scan"
+    "toolId": "ocrPdf"
   },
   {
     "slug": "merge-pdf-preserve-bookmarks-form-fields",
@@ -125,6 +125,6 @@
     "description": "Why the read-only flag doesn't protect a filled PDF form, and how flattening turns form fields into ordinary page content that is much harder to change.",
     "category": "archiving",
     "publishedAt": "2026-10-25",
-    "toolId": "sanitize"
+    "toolId": "flattenPdf"
   }
 ]

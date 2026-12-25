@@ -418,14 +418,14 @@ startxref
     category: "security",
     tags: ["Redaction", "PII Protection", "Privacy", "Security"],
     publishedAt: "2026-10-25",
-    updatedAt: "2026-12-23",
+    updatedAt: "2026-12-25",
     authorId: "yassine-k",
     toolCta: {
-      toolId: "edit",
-      title: "Edit & White Out PDF Text",
-      description: "Delete text in place or cover areas with whiteout. The words are taken out of the page, not just hidden.",
-      buttonText: "Open PDF Editor",
-      href: "/tools/edit-pdf",
+      toolId: "redactPdf",
+      title: "Black Out Text for Good",
+      description: "Click words, drag boxes or type a name. What is under the boxes is taken out of the file, and the result is checked.",
+      buttonText: "Open Redact PDF",
+      href: "/tools/redact-pdf",
       highlightText: "Removes the text itself"
     },
     blocks: [
@@ -465,40 +465,40 @@ ET
       {
         type: "heading2",
         id: "true-redaction-mechanics",
-        text: "How the iKnowAPDF Editor Removes the Underlying Text"
+        text: "How iKnowAPDF Removes the Underlying Text"
       },
       {
         type: "paragraph",
-        text: "When you delete a line of text or place a whiteout box in the [iKnowAPDF PDF Editor](/tools/edit-pdf), the text operators that drew those words are taken out of the page's content. Parts of pictures under a whiteout box, such as a scanned page, are erased too. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the editor names the page after saving."
+        text: "[Redact PDF](/tools/redact-pdf) takes the text operators that drew the words under each box out of the page's content. Parts of pictures under a box, such as a scanned page, are painted over in the picture itself, and links, comments and form fields there are removed. Then it opens the new file and checks that no text is left under the boxes. Everything else on the page stays as it was, so you can still select and search it. In the rare case where something can only be covered, the tool names the page. The [PDF Editor](/tools/edit-pdf) works the same way when you delete a line or use whiteout."
       },
       {
         type: "step",
         number: 1,
-        title: "Open the Document in the PDF Editor",
-        text: "Load your PDF into the [PDF Editor](/tools/edit-pdf). Text lines on the page become editable."
+        title: "Open the Document in Redact PDF",
+        text: "Load your PDF into [Redact PDF](/tools/redact-pdf). For a scan, run [OCR PDF](/tools/ocr-pdf) first if you want to find words by typing them."
       },
       {
         type: "step",
         number: 2,
-        title: "Delete the Text or Apply Whiteout",
-        text: "Click the sensitive line and delete it (or overwrite it with '[REDACTED]'), or use the Whiteout tool to cover any region."
+        title: "Mark What Has to Go",
+        text: "Click a word, drag a box over an area, or type a name to mark every place it appears. The tool can also look for e-mail addresses, phone numbers and card numbers. Check every page yourself: a search only finds what is written the way you typed it."
       },
       {
         type: "step",
         number: 3,
-        title: "Apply Changes, Then Clean Metadata",
-        text: "Export the PDF, then run it through the [PDF Sanitizer](/tools/sanitize-pdf) to clear document-level metadata such as the title and author, and repeat the copy test."
+        title: "Save, Then Repeat the Copy Test",
+        text: "Leave 'Clean hidden information' on, so the title, author, other properties and attached files are deleted as well. Download the new file, open it and do the copy test above."
       },
       {
         type: "toolCta",
-        toolId: "edit"
+        toolId: "redactPdf"
       },
       {
         type: "faq",
         items: [
           {
-            question: "Can someone copy text that I deleted in the iKnowAPDF Editor?",
-            answer: "No. The deleted words are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
+            question: "Can someone copy text that I redacted with iKnowAPDF?",
+            answer: "No. The words under the boxes are taken out of the page, so there is nothing left to select or copy. Always run the copy test on the final file to confirm."
           },
           {
             question: "What if my PDF has 50 pages and I only redact page 3?",
@@ -506,11 +506,11 @@ ET
           },
           {
             question: "Should I also sanitize metadata after redacting?",
-            answer: "Yes. The document title, author, or XMP metadata may still contain sensitive names. Running the [PDF Sanitizer](/tools/sanitize-pdf) clears those document-level fields."
+            answer: "Redact PDF does that by default, because the title, author or XMP metadata may contain the names you just removed. For a file you didn't redact, the [PDF Sanitizer](/tools/sanitize-pdf) clears those fields."
           },
           {
             question: "Is my unredacted file uploaded to a server?",
-            answer: "No. The PDF Editor and PDF Sanitizer process files in your browser."
+            answer: "No. Redact PDF, the PDF Editor and the PDF Sanitizer process files in your browser."
           }
         ]
       }
