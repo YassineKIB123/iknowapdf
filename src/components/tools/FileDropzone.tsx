@@ -5,6 +5,7 @@ import Link from "next/link";
 import { UploadCloud, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { pickerTypes } from "@/lib/file-types";
+import { useEarlyFiles } from "@/lib/use-early-files";
 
 interface FileDropzoneProps {
   accept: string;
@@ -121,6 +122,8 @@ export function FileDropzone({
     [accept, multiple, onFilesSelected, validateFile, skipPdfUnlock, labels]
   );
 
+  useEarlyFiles(fileInputRef, processFiles);
+
   // Automatically pick up any file dropped on the Homepage Hero Dropzone!
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -132,19 +135,19 @@ export function FileDropzone({
     }
   }, [processFiles]);
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(true);
   };
 
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
@@ -167,8 +170,7 @@ export function FileDropzone({
 
   return (
     <div className="w-full space-y-3">
-      <div
-        onClick={() => fileInputRef.current?.click()}
+      <label
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -222,7 +224,7 @@ export function FileDropzone({
         <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-mono text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 shadow-2xs">
           <span>{t.dropzone.processedLocally}</span>
         </div>
-      </div>
+      </label>
 
       {errors.length > 0 && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
