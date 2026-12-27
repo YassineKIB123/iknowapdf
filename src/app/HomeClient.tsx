@@ -42,6 +42,7 @@ import { DICTIONARY } from "@/lib/i18n/translations";
 import { MORE_TOOLS, type MoreTool } from "@/components/tools/more-tools";
 import { useLanguage } from "@/context/LanguageContext";
 import { CONVERT_ACCEPT, pickerTypes, toolOpens } from "@/lib/file-types";
+import { useEarlyFiles } from "@/lib/use-early-files";
 import { getLanguageHref, toolHref, LOCALE_NATIVE_NAMES, type AnyLocale } from "@/lib/seo/site-index";
 
 type CategoryFilter = "all" | "popular" | "scan_edit" | "organize" | "convert";
@@ -206,6 +207,7 @@ export default function HomeClient() {
       });
     }, 80);
   };
+  useEarlyFiles(heroFileInputRef, handleHeroFilesPicked);
 
   const t = DICTIONARY[selectedLanguage] || DICTIONARY.EN;
   const isRTL = selectedLanguage === "AR";
@@ -751,6 +753,7 @@ export default function HomeClient() {
           <div className="pt-2 max-w-2xl mx-auto">
             <input
               ref={heroFileInputRef}
+              id="hero-file"
               type="file"
               accept={pickerTypes(CONVERT_ACCEPT)}
               multiple
@@ -763,8 +766,8 @@ export default function HomeClient() {
               className="hidden"
             />
 
-            <div
-              onClick={() => heroFileInputRef.current?.click()}
+            <label
+              htmlFor="hero-file"
               onDragOver={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -790,7 +793,7 @@ export default function HomeClient() {
                   heroFileInputRef.current?.click();
                 }
               }}
-              className={`group relative overflow-hidden rounded-3xl border-2 border-dashed p-7 sm:p-9 transition-all duration-300 cursor-pointer shadow-lg ${
+              className={`group relative block overflow-hidden rounded-3xl border-2 border-dashed p-7 sm:p-9 transition-all duration-300 cursor-pointer shadow-lg ${
                 isDraggingHero
                   ? "border-rose-500 bg-rose-50/90 scale-[1.01] shadow-rose-500/20 dark:border-rose-500 dark:bg-rose-950/30"
                   : "border-rose-300/90 bg-gradient-to-br from-rose-50/70 via-white to-orange-50/50 hover:border-rose-500 hover:shadow-xl hover:shadow-rose-500/10 dark:border-rose-900/60 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/20"
@@ -818,7 +821,7 @@ export default function HomeClient() {
                   </span>
                 </div>
               </div>
-            </div>
+            </label>
           </div>
 
           {/* ================================================================ */}

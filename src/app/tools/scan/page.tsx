@@ -9,6 +9,7 @@ import { CornerEditor, isPageShape } from "@/components/tools/scan/CornerEditor"
 import { useLanguage } from "@/context/LanguageContext";
 import { downloadBlob } from "@/lib/pdf/pdf-utils";
 import { FULL_FRAME, type FilterType, type Point } from "@/lib/scanner/image-processing";
+import { useEarlyFiles } from "@/lib/use-early-files";
 import { findCorners, forgetScan, photoFromCanvas, photoFromFile, renderScan, scansToPdf, suggestFilter, type ScanLook, type ScannedPage, type ScanPhoto } from "@/lib/scanner/scan-page";
 
 const PICTURES = "image/*,.heic,.heif";
@@ -109,6 +110,9 @@ export default function ScanToPdfPage() {
     });
   };
 
+  useEarlyFiles(uploadRef, addFiles);
+  useEarlyFiles(phoneRef, addFiles);
+
   // Photos dropped on the home page.
   const addRef = useRef(addFiles);
   useEffect(() => {
@@ -201,17 +205,29 @@ export default function ScanToPdfPage() {
       setSaved(name);
     });
 
-  const takePhoto = () => (window.matchMedia("(pointer: coarse)").matches ? phoneRef.current?.click() : setCamera(true));
+  const hasPhoneCamera = () => window.matchMedia("(pointer: coarse)").matches;
+  const takePhoto = () => (hasPhoneCamera() ? phoneRef.current?.click() : setCamera(true));
+  /** Labels open the file window by themselves, so a tap works before the page's code has loaded. */
+  const asButton = (open: () => void) => ({
+    role: "button",
+    tabIndex: 0,
+    "aria-disabled": busy !== null,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (busy === null) open();
+    },
+  });
 
   const shape = isPageShape(corners);
   const small = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800";
   const main = "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition-colors hover:bg-rose-500 disabled:opacity-40 sm:w-auto";
-  const card = "group flex flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-8 text-center transition-all hover:border-rose-400 hover:bg-white hover:shadow-md disabled:opacity-60 sm:p-10 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-rose-500";
+  const card = "group flex flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-8 text-center transition-all hover:border-rose-400 hover:bg-white hover:shadow-md aria-disabled:opacity-60 cursor-pointer sm:p-10 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-rose-500";
   const badge = "flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 text-rose-600 dark:border-rose-900/50 dark:bg-rose-950/50 dark:text-rose-400";
   const filters: [FilterType, string][] = [["original", labels.filterOriginal], ["magic", labels.filterColor], ["bw", labels.filterClean], ["grayscale", labels.filterGray]];
   const input = (ref: React.RefObject<HTMLInputElement | null>, props: React.InputHTMLAttributes<HTMLInputElement>) => (
     <input
-      ref={ref} type="file" accept={PICTURES} className="hidden" {...props}
+      ref={ref} type="file" accept={PICTURES} disabled={busy !== null} className="hidden" {...props}
       onChange={(e) => {
         addFiles(Array.from(e.target.files ?? []));
         e.target.value = "";
@@ -246,8 +262,8 @@ export default function ScanToPdfPage() {
       ]}
     >
       <div className="space-y-5">
-        {input(uploadRef, { multiple: true })}
-        {input(phoneRef, { capture: "environment" })}
+        {input(uploadRef, { id: "scan-upload", multiple: true })}
+        {input(phoneRef, { id: "scan-camera", capture: "environment" })}
 
         {step === "input" && (
           <>
@@ -264,20 +280,29 @@ export default function ScanToPdfPage() {
                 addFiles(e.dataTransfer.files);
               }}
             >
-              <button type="button" onClick={takePhoto} disabled={busy !== null} className={card}>
+              <label
+                htmlFor="scan-camera"
+                {...asButton(takePhoto)}
+                onClick={(e) => {
+                  if (hasPhoneCamera()) return;
+                  e.preventDefault();
+                  if (busy === null) setCamera(true);
+                }}
+                className={card}
+              >
                 <span className={badge}><Camera className="h-8 w-8" /></span>
                 <span>
                   <span className="block text-base font-bold text-slate-900 dark:text-white">{labels.takePhoto}</span>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{labels.takePhotoDesc}</span>
                 </span>
-              </button>
-              <button type="button" onClick={() => uploadRef.current?.click()} disabled={busy !== null} className={`${card} ${over ? "border-rose-500 bg-rose-50" : ""}`}>
+              </label>
+              <label htmlFor="scan-upload" {...asButton(() => uploadRef.current?.click())} className={`${card} ${over ? "border-rose-500 bg-rose-50" : ""}`}>
                 <span className={badge}>{busy ? <Loader2 className="h-8 w-8 animate-spin" /> : <ImageIcon className="h-8 w-8" />}</span>
                 <span>
                   <span className="block text-base font-bold text-slate-900 dark:text-white">{busy ?? labels.uploadImage}</span>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{labels.uploadImageDesc}</span>
                 </span>
-              </button>
+              </label>
             </div>
             {pages.length > 0 && (
               <button type="button" onClick={() => setStep("result")} className={small}>
